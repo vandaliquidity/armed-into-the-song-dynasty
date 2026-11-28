@@ -32,8 +32,8 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   __ja.redirect('home');ok(c.path[c.path.length-1]===HOME,'Allies can be told to hold Qinghe instead');
   sfState().rel.yao=-50;stState().stance.yao='threat';stState().wr.yao=90;__ja.march();ok(c.state==='withdrawn','A contingent turns back if its bloc falls out with Qinghe');
   CAMP.res.silver=2000;CG.trade=CG.trade||{};for(const id of sfTowns('zhong').slice(0,3))CG.trade[id]=true;const mm=Math.min(4,Math.floor(__ja.trade()/20));ok(mm>0,'Trade depth allows hiring mercenaries');const u=__ja.hire();ok(u&&u.merc&&__ja.sources().merc>0,'Trade silver hires a real mercenary company');
-  const m=__ja.open();ok(m.querySelector('#jaPanel .ja-gauge')&&m.querySelectorAll('.ja-row').length>=6&&/Expected Jin host/.test(m.textContent),'The readiness panel lists every source against the expected Jin host');m.remove();
-  showCamp();campUI();const chip=document.getElementById('jaChip');ok(chip&&/Jin readiness/.test(chip.textContent),'A readiness chip shows on the campaign map');chip.click();ok(document.getElementById('jaModal'),'The chip opens the readiness panel');document.getElementById('jaModal').remove();
+  const m=__ja.open();ok(!m.querySelector('#jaPanel .ja-gauge')&&m.querySelectorAll('.ja-row').length>=6&&/Expected Jin host/.test(m.textContent)&&!/strength needed/.test(m.textContent),'(t270) The readiness panel lists every source and the estimated Jin host, with no readiness-vs-host gauge');m.remove();
+  showCamp();campUI();const chip=document.getElementById('jaChip');ok(chip&&/Jin readiness/.test(chip.textContent)&&!/%/.test(chip.textContent),'A readiness chip shows on the campaign map');chip.click();ok(document.getElementById('jaModal'),'The chip opens the readiness panel');document.getElementById('jaModal').remove();
   missionsUI();ok(document.querySelector('#cMissions #jaPanel'),'The Jin invasion orders include the readiness panel');document.getElementById('cMissions').remove();
   saveGame();CAMP=loadGame();campLoad();ok(CG.ja&&CG.ja.c.length&&CG.ja.mob,'Contingents survive save and load');return out;}));
  await p.waitForTimeout(500);

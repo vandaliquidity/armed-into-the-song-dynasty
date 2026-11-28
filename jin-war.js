@@ -95,7 +95,7 @@ function jwMatch(F,comp,o={}){const walls=o.walls||0,stakes=techOn('stakes'),sie
    if(x==='ip'||x==='gm'){if(JW.MS[f.t])v*=1+.15*walls+(stakes&&x==='ip'?.1:0);if(JW.AC[f.t]&&x==='ip')v*=1+.1*walls+(stakes?.25:0);}
    if(x==='sg'&&siege)v*=1+.25*walls;eff[x]+=f.n*v*tm;}
    if(tm>1.15)tq[f.t]=tm;}
- if(Object.keys(tq).length){const best=Object.entries(tq).sort((a,b)=>b[1]-a[1])[0];R(.8,`装备与科技加成（最高${best[0]} ×${best[1].toFixed(2)}）`,`equipment and tech multiply the troops (best ${UT[best[0]]?.en||best[0]} ×${best[1].toFixed(2)})`,'tech');}
+ if(Object.keys(tq).length){const best=Object.entries(tq).sort((a,b)=>b[1]-a[1])[0];R(.8,`精良的甲械与新式兵器让${UT[best[0]]?.zh||'将士'}占了上风`,`better armour and new weapons gave our ${(UT[best[0]]?.en||'troops').toLowerCase()} the edge`,'tech');}
  if(walls>=2)R(.6,'城防坚固','strong walls','fort');
  let ES=0;for(const x of JW.C){eff[x]*=pen[x];ES+=w[x]*eff[x];}
  let mult=1;if(o.prep){mult*=o.prep.m;if(o.prep.m!==1)why.push(o.prep.r);}if(o.mult)mult*=o.mult;ES*=mult;
@@ -137,8 +137,14 @@ function jwIntelHTML(E){const confW=Math.round(E.conf*100),band=E.conf<.3?Tz('�
  h+=`<div class="sw-bar"><u style="left:0;width:${confW}%;background:rgba(244,210,122,.55)"></u></div>`;
  h+=`<div class="sw-p">${Tz('金军兵力','Jin host')}: <b class="jw-range">${E.men?`${E.lo.toLocaleString()}–${E.hi.toLocaleString()}`:`? (${JW.PRIOR[0].toLocaleString()}–${JW.PRIOR[1].toLocaleString()})`}</b>${E.men?` · ${Tz('估计','best guess')} ${E.men.toLocaleString()}`:''}</div>`;
  h+=`<div class="sw-p">${Tz('路线','Route')}: <b>${E.route?{east:Tz('东路·河北','east · Hebei'),west:Tz('西路·河东','west · Hedong'),both:Tz('东西两路','both roads')}[E.route]:'?'}</b> · ${Tz('兵临汴京','at Kaifeng')}: <b>${E.time?`${Math.floor(E.time/12)}/${E.time%12+1}`:'?'}</b></div>`;
- h+=`<div class="jw-comp">${JW.C.map(x=>`<span class="sw-chip">${Tz(...JW.NM[x])} ${E.comp?jwPct(E.comp[x]):'?'}</span>`).join(' ')}</div>`;
+ h+=jwTypesHTML(E);
  h+=`<div class="sw-note">${E.reps.length?E.reps.slice(0,4).map(r=>{const f=jwFresh(r);return `${Tz(...jwSrcName(r.src))}${r.men!=null?' · '+r.men.toLocaleString():''}${JW.BIAS[r.src]?' · '+Tz(...JW.BIASN[r.src]):r.src==='court'?' · '+(r.hawk?Tz('主战派所撰','war party'):Tz('主和派所撰','peace party')):''} · ${f<1?Tz('渐旧','ageing')+' '+jwPct(f):Tz('新','fresh')}`;}).join('<br>'):Tz('尚无情报：金军兵力、兵种、路线与时间均不明。花银派人打探，或与各派和朝廷交换情报。','No intel yet: the Jin size, mix, route and timing are unknown. Spend silver on agents, or trade reports with the blocs and the court.')}</div></div>`;return h;}
+// the soldier types in the host, with an estimated count per type once a report has named the composition
+const JW_TYPED={ip:['重甲骑兵，人马俱甲','heavy cavalry, men and horses armoured'],gm:['轻骑两翼包抄','light flanking horse'],lv:['签军步卒','conscript foot'],sg:['砲车、洞子、云梯','trebuchets, siege sheds, ladders']};
+function jwTypesHTML(E){const rows=JW.C.map(x=>{const n=E.comp&&E.men?Math.round(E.comp[x]*E.men/100)*100:null;const lo=E.comp&&E.lo?Math.round(E.comp[x]*E.lo/100)*100:null,hi=E.comp&&E.hi?Math.round(E.comp[x]*E.hi/100)*100:null;
+  const v=x==='sg'?(E.comp?(E.comp.sg>.04?Tz('有','yes'):Tz('少','few')):'?'):n!=null?(lo!=null&&hi!=null&&hi>lo?`~${n.toLocaleString()} <small>(${lo.toLocaleString()}–${hi.toLocaleString()})</small>`:`~${n.toLocaleString()}`):'?';
+  return `<div class="jw-trow" data-jw-type="${x}"><b>${Tz(...JW.NM[x])}</b><small>${Tz(...JW_TYPED[x])}</small><span>${v}</span></div>`;}).join('');
+ return `<div class="jw-types"><div class="sw-note">${Tz('金军兵种','Soldiers in the host')}${E.comp?'':' · '+Tz('兵种构成未明','mix not yet reported')}</div>${rows}</div>`;}
 function jwMatchHTML(m,title){const rows=JW.C.filter(x=>m.comp[x]>0).map(x=>{const v=m.ratio[x]||0,pct=Math.min(100,Math.round(v/2*100));return `<div class="jw-mrow"><span>${Tz(...JW.NM[x])} <small>${jwPct(m.comp[x])}</small></span><div class="sw-bar"><u style="left:0;width:${pct}%;background:${v>=1?'rgba(143,208,122,.7)':'rgba(255,138,112,.7)'}"></u><i style="left:50%"></i></div><b>${v.toFixed(2)}×</b></div>`;}).join('');
  return `<div class="sw-card jw-match" id="jwMatch"><div class="sw-h">⚖ ${title}</div><div class="sw-note">${Tz('枪','anti-cavalry')} ${jwPct(m.sh.ac)} · ${Tz('弩弓','missiles')} ${jwPct(m.sh.ms)} · ${Tz('骑','cavalry')} ${jwPct(m.sh.cv)} · ${Tz('折合金军','worth')} <b>${m.D.toLocaleString()}</b> ${Tz('金兵','Jin')}</div>${rows}${jwWhyHTML(m.why,5)}</div>`;}
 function jwActs(){const box=document.createElement('div');box.className='sw-row jw-act';const S=jwState();
@@ -148,14 +154,21 @@ function jwActs(){const box=document.createElement('div');box.className='sw-row 
  if(!c.free&&c.ok&&jwOwnFresh())box.appendChild(jaBtn('以我方情报换朝廷军情','Swap our intel with the court',()=>{jwAskCourt('intel');jaRefresh();}));
  for(const b of box.querySelectorAll('.btn'))b.classList.add('sw-btn');return box;}
 {const old=jaPanel;jaPanel=function(){const d=old.apply(this,arguments);try{const P=jwPlan(),E=P.E,sum=d.querySelector('.ja-sum');
-  if(sum){const t=sum.innerHTML;sum.innerHTML=t.replace(/(<b>)[\d,]+(<\/b>)/,`$1${E.men?`${E.lo.toLocaleString()}–${E.hi.toLocaleString()}`:'?'}$2 <small>(${Tz('可信度','confidence')} ${jwPct(E.conf)})</small>`);}
-  const g=d.querySelector('.ja-gauge');const wrap=document.createElement('div');wrap.className='jw-wrap';wrap.innerHTML=jwIntelHTML(E)+jwMatchHTML(P.m,Tz('兵种对阵（若全军开赴汴京）','Matchup if every force marches to Kaifeng'));wrap.querySelector('#jwIntel').appendChild(jwActs());
+  const r=P.r,total=Math.round(r.own+r.merc+r.friendly);
+  if(sum)sum.innerHTML=`${Tz('预计金军','Expected Jin host')} <b>${E.men?`${E.lo.toLocaleString()}–${E.hi.toLocaleString()}`:'?'}</b> <small>(${Tz('可信度','confidence')} ${jwPct(E.conf)})</small> · ${Tz('可战之兵','forces you can bring')} <b>${total.toLocaleString()}</b>`;
+  const g=d.querySelector('.ja-gauge');if(g)g.remove();const wrap=document.createElement('div');wrap.className='jw-wrap';wrap.innerHTML=jwIntelHTML(E);wrap.querySelector('#jwIntel').appendChild(jwActs());
   const S=jwState();if(S.last){const l=document.createElement('div');l.className='sw-card jw-last';l.innerHTML=`<div class="sw-h">${Tz('上一战','Last Jin battle')} · ${tName(S.last.terr)} · ${S.last.win?Tz('胜','won'):Tz('败','lost')}</div>${jwWhyHTML(S.last.why)}`;wrap.appendChild(l);}
-  (sum||g)?.after(wrap);}catch(e){console.error(e);}return d;};}
+  (sum||d.querySelector('h3'))?.after(wrap);}catch(e){console.error(e);}return d;};}
 const JW_CSS=`body:has(.panel.modal) #jaChip{display:none}.jw-wrap{display:flex;flex-direction:column;gap:var(--sw-s2,8px);margin:var(--sw-s2,8px) 0}.jw-wrap .sw-card{background:var(--sw-paper2);border:var(--sw-bw) solid var(--sw-line);border-radius:var(--sw-r2);padding:var(--sw-s2) var(--sw-s3)}
-.jw-comp{display:flex;flex-wrap:wrap;gap:var(--sw-s1)}.jw-mrow{display:grid;grid-template-columns:minmax(110px,1.2fr) 2fr 48px;gap:var(--sw-s2);align-items:center;font-size:12px}.jw-mrow b{text-align:right;font-variant-numeric:tabular-nums}
+.jw-comp{display:flex;flex-wrap:wrap;gap:var(--sw-s1)}.jw-types{margin-top:4px}.jw-trow{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:var(--sw-s2);align-items:baseline;font-size:12.5px;padding:2px 0;border-top:1px solid rgba(244,210,122,.12)}.jw-trow span{text-align:right;font-variant-numeric:tabular-nums}.jw-trow small{opacity:.75}.jw-mrow{display:grid;grid-template-columns:minmax(110px,1.2fr) 2fr 48px;gap:var(--sw-s2);align-items:center;font-size:12px}.jw-mrow b{text-align:right;font-variant-numeric:tabular-nums}
 .jw-why{margin:2px 0 0;padding-left:2px;list-style:none;font-size:12.5px}.jw-why li{margin:1px 0}.jw-good{color:var(--sw-jade)}.jw-bad{color:var(--sw-warn)}.jw-act{margin-top:var(--sw-s1)}.jw-result{margin:8px auto;max-width:520px;text-align:left}
-@media (max-width:480px){.jw-mrow{grid-template-columns:1fr 1.3fr 40px}.jw-act .sw-btn{font-size:12px;padding:4px 8px}}`;
+@media (max-width:480px){.jw-trow{grid-template-columns:1fr auto}.jw-trow small{display:none}.jw-mrow{grid-template-columns:1fr 1.3fr 40px}.jw-act .sw-btn{font-size:12px;padding:4px 8px}}`;
 {const st=document.createElement('style');st.id='jwCss';st.textContent=JW_CSS;document.head.appendChild(st);}
 if(window.__ja){__ja.sources=jaSources;__ja.panel=jaPanel;}
+// t270: the chip and the Jin war orders no longer compare our strength with the host
+jaChip=function(){if(MODE!=='camp'||!CG)return;let c=document.getElementById('jaChip');if(!c){c=document.createElement('div');c.id='jaChip';c.className='ja-chip';c.setAttribute('role','button');c.tabIndex=0;c.addEventListener('click',jaOpen);(typeof campEl==='function'&&campEl()||document.body).appendChild(c);}
+  const E=jwEstimate(),yrs=Math.max(0,Math.ceil((1127*12-jaAbs())/12));c.innerHTML=`⚔ ${Tz('抗金战备','Jin readiness')} · 🕵 <b>${E.men?`${Math.round(E.lo/1000)}k–${Math.round(E.hi/1000)}k`:'?'}</b>`;c.title=Tz(`距靖康约${yrs}年`,`About ${yrs} year(s) to the Jingkang crisis`);c.style.display='';};
+{const old=jinPanel;jinPanel=function(){const d=old.apply(this,arguments);try{for(const x of d.querySelectorAll(':scope>div:not(.wk)'))if(/防御|defence power/.test(x.textContent)){const j=jinState();x.innerHTML=`${Tz('结局','Outcome')}: ${j.outcome||Tz('尚未决出','Undecided')}`;}}catch(e){console.error(e);}return d;};}
+// attacking a Jin-held town: no odds
+{const old=rtsConfirm;rtsConfirm=function(as,to){const r=old.apply(this,arguments);try{if(CG.T[to]?.own==='jin')setTimeout(()=>{const d=document.getElementById('cAtk');if(!d)return;const t=d.querySelector('h2+div');if(t)t.textContent=Tz(`金军据守${CT[to].zh}，兵力不明。`,`The Jin hold ${CT[to].en} in unknown strength.`);},0);}catch(e){}return r;};}
 window.__jw={JW,state:jwState,truth:jwTruth,estimate:jwEstimate,buy:jwBuy,askBloc:jwAskBloc,askCourt:jwAskCourt,match:jwMatch,forces:jwForces,kaifeng:jwKaifeng,plan:jwPlan,prep:jwPrep,make:jwMakeReport,fresh:jwFresh,menLabel:jwMenLabel,mix:jwMix};

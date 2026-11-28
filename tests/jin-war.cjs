@@ -34,13 +34,13 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   CG.jw.rep=[];for(let i=0;i<3;i++)__jw.make('spy',.85,0,['men','comp','route','time'],false);ok(__jw.prep().m>1,'Accurate intel prepares the right road');
   // panel
   CG.jw.rep=[];let m=__ja.open();ok(m.querySelector('#jwIntel')&&/\?/.test(m.querySelector('.jw-range').textContent)&&m.querySelector('[data-jw-conf]').dataset.jwConf==='0','The readiness panel shows an unknown Jin host with zero confidence');
-  ok(m.querySelector('#jwMatch .jw-mrow')&&m.querySelectorAll('#jwMatch .jw-why li').length>=2,'The readiness panel shows a matchup breakdown with reasons');ok(m.querySelectorAll('.jw-act .btn').length>=4,'Intel actions: scouts, informants, spies and the court');m.remove();
-  for(let i=0;i<3;i++)__jw.make('spy',.85,0,['men','comp','route','time'],false);m=__ja.open();ok(+m.querySelector('[data-jw-conf]').dataset.jwConf>=90&&/\d–\d/.test(m.querySelector('.jw-range').textContent.replace(/,/g,'')),'With intel the panel shows a narrow range and high confidence');m.remove();
+  ok(!m.querySelector('#jwMatch,.jw-mrow,.ja-gauge')&&!/odds|matchup|worth|×|needed/i.test(m.textContent)&&m.querySelectorAll('.jw-trow').length===4,'(t270) The readiness panel hides the matchup: no counter-value table, odds or needed-strength comparison; it lists the soldier types in the host');ok(m.querySelectorAll('.jw-act .btn').length>=4,'Intel actions: scouts, informants, spies and the court');m.remove();
+  for(let i=0;i<3;i++)__jw.make('spy',.85,0,['men','comp','route','time'],false);m=__ja.open();ok(+m.querySelector('[data-jw-conf]').dataset.jwConf>=90&&/\d–\d/.test(m.querySelector('.jw-range').textContent.replace(/,/g,'')),'With intel the panel shows a narrow range and high confidence');ok(/Iron Pagoda/.test(m.textContent)&&/~\d/.test(m.querySelector('[data-jw-type="ip"]').textContent.replace(/,/g,''))&&/Guaizi Ma/.test(m.textContent),'(t270) With a reported mix the Intel card estimates the count of each soldier type');m.remove();
   // map label hides the true numbers
   CG.jw.rep=[];const col=jinArmy(['测试','Test column'],7000,['taiyuan','longde'],1);ok(__jw.menLabel(col)==='?'||/~/.test(__jw.menLabel(col)),'Distant Jin columns show "?" on the map unless scouted');
   // battle result reasons
   showCamp();const site=CL.terr.find(t=>owned(t.id)).id;const army=CG.armies[0];army.loc=site;const col2=jinArmy(['测试','Test column'],600,[site,'kaifeng'],1);const q={type:'def',terr:site,army:army.id,jin:col2.id};
-  const r=autoResolve(q);campBattleToast(r);const d=[...campEl().querySelectorAll('.panel.modal')].pop();ok(r.jw&&r.jw.why.length&&d.querySelector('.jw-result li'),'The Jin battle result lists the reasons it went that way');d.remove();
+  const r=autoResolve(q);campBattleToast(r);const d=[...campEl().querySelectorAll('.panel.modal')].pop();ok(r.jw&&r.jw.why.length&&d.querySelector('.jw-result li')&&!/\d\.\d|×|%/.test(d.querySelector('.jw-result').textContent),'The Jin battle result lists short narrative reasons with no odds numbers');d.remove();
   saveGame();const st=JSON.stringify(CG.jw);CAMP=loadGame();campLoad();ok(JSON.stringify(CG.jw)===st,'Intel reports and the last battle survive save and load');
   delete CG.jw;ok(__jw.state().rep.length===0&&__jw.estimate().men===null,'Old saves without intel start with an unknown host');
   return out;});
