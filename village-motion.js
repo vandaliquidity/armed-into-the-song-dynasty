@@ -35,9 +35,11 @@ logvStep=function(id,dt){const V=LOGV[id];if(!V)return;logvPrune(V);const lane=5
   // v0.71 (t269): carts come in and leave only through the village gate (village-gate.js), never through a wall
   const GT=typeof vgGate==='function'?vgGate():null;
   while(waiting<wantC){const i=V.carts.length;const inb=V.in.length>0&&!V.out.length;const c={x:VZ.store[0]-160-i*90,px:VZ.store[0]+140+(i%4)*150,y:lane,load:inb?6:0,arr:0,go:0,dir:1,v:0,od:0};
-   if(GT){c.x=GT.far.x+(i%2?18:-18);c.y=GT.far.y+i*70;c.P=vgPath({x:c.x,y:c.y},{x:c.px,y:lane});c.k=0;}V.carts.push(c);waiting++;}
+   if(GT){if(!V._gateInit){c.x=c.px;c.arr=1;}else{c.x=GT.out.x+(i%2?18:-18);c.y=GT.out.y+i*40;c.P=vgPath({x:c.x,y:c.y},{x:c.px,y:lane});c.k=0;}}V.carts.push(c);waiting++;}
+  // carts already standing at the stores when the view opens came in through the gate earlier
+  V._gateInit=1;
   for(const c of V.carts){c.v=c.v||0;
-    if(c.P){const s=vgFollow(c,c.go?60:120,dt);c.od=(c.od||0)+s;if(c.k>=c.P.length){c.P=null;if(c.go)c.gone=1;else{c.arr=1;c.v=0;c.x=c.px;c.y=lane;c.f=0;}}continue;}
+    if(c.P){const s=vgFollow(c,c.go?90:160,dt);c.od=(c.od||0)+s;if(c.k>=c.P.length){c.P=null;if(c.go)c.gone=1;else{c.arr=1;c.v=0;c.x=c.px;c.y=lane;c.f=0;}}continue;}
     if(c.go){c.v=Math.min(60,c.v+MOTION.cartAcc*.6*dt);const s=c.v*dt;c.x+=c.dir*s;c.od=(c.od||0)+s;continue;}
     if(!c.arr){const y0=c.y;const s=moveTo(c,c.px,c.y,120,MOTION.cartAcc,dt);c.y=y0;c.od=(c.od||0)+s;if(Math.abs(c.x-c.px)<.7&&c.v<1){c.x=c.px;c.arr=1;c.v=0;}}}
   let pending=V.drops.length;

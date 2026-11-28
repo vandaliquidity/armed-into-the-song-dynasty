@@ -46,3 +46,5 @@ function vgSample(){const scene=vgScene();if(!scene)return [];const out=[];const
 function vgOverlay(g){const S=vgSample(),scene=vgScene();if(!scene)return;g.save();g.lineWidth=4;for(const s of S){g.strokeStyle=vgCrossings(scene,s.P)?'#ff2020':s.k.startsWith('in')?'#2a7fff':s.k.startsWith('out')?'#ffb020':'#18c060';g.beginPath();s.P.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();}
  const G=scene.gate;g.fillStyle='#ffe040';g.beginPath();g.arc(G.x,G.y,14,0,TAU);g.fill();g.restore();}
 window.__vg={VG,gate:vgGate,path:vgPath,crossings:vgCrossings,sample:vgSample,overlay:vgOverlay,follow:vgFollow,inside:vgInside};
+// a fresh visit: carts already at the stores are shown parked (they came in through the gate earlier); later ones drive in
+{const old=showCVil;showCVil=function(id){try{if(typeof LOGV!=='undefined'&&LOGV[id])LOGV[id]._gateInit=0;}catch(e){}return old.apply(this,arguments);};}

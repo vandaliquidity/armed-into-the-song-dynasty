@@ -20,7 +20,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
    ok(crossC===0&&Math.abs(prev[1]-(G.y+260))<1,'A plunder cart sampled every frame drives in through the gate to the stores and back out, never through a wall');
    const before=VWX.walk.length;vwWalker({P:[[poly[0][0]-200,400],[scene.byKey.hospital?.door.x||G.x,(scene.byKey.hospital?.door.y||400)]],spr:'oxcart',kind:'cart'});const w=VWX.walk.at(-1);ok(VWX.walk.length===before+1&&cross(w.P)===0,'A wounded cart given a straight line through the wall is re-routed through the gate');
    // logistics carts actually spawned by the village use the gate
-   const V=logvGet(HOME);V.carts.length=0;logvPush(HOME,'in',{grain:400},'porter');logvStep(HOME,1/30);ok(V.carts.length&&V.carts.every(c=>c.P&&cross(c.P)===0&&c.y>G.y),'Village supply carts spawn outside the gate and route through it');V.in.length=0;V.carts.length=0;
+   const V=logvGet(HOME);V.carts.length=0;V._gateInit=0;logvPush(HOME,'in',{grain:400},'porter');logvStep(HOME,1/30);ok(V.carts.length&&V.carts.every(c=>c.arr&&__vg.inside(scene,{x:c.x,y:c.y})),'Carts already at the stores when the view opens stand parked inside the walls');V.carts.length=0;logvStep(HOME,1/30);ok(V.carts.length&&V.carts.every(c=>c.P&&cross(c.P)===0&&c.y>G.y),'Later village supply carts arrive from outside the gate and route through it');V.in.length=0;V.carts.length=0;
    }
    // veteran at the gate: a real record card, not a black panel
    const vet=VWX.people.find(p=>p.k==='vet');const h=vwPick(vet.x*CVIL._sc+CVIL._ox,(vet.y-10)*CVIL._sc+CVIL._oy);ok(h&&h.p==='vet','The gate veteran is clickable');vwClick(h);let d=document.getElementById('vwDlg');const r=d.getBoundingClientRect();
