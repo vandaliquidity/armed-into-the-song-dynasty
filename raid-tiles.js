@@ -71,7 +71,7 @@ function rtArrive(b,lines){const S=rtState(),T=RT_TR[b.tr],tg=b.tg,mo=campaignMo
   else if(tg.kind==='town'){const F=frState(),x=frRaid(F,b.tr,b.src,tg.id,b.men,lines,b.id);S.stats.town++;if(x&&x.res==='looted'&&x.loot){b.loot.grain+=x.loot.grain||0;b.loot.silver+=x.loot.silver||0;b.loot.horse=(b.loot.horse||0)+(x.loot.horse||0);}else if(x)b.men=x.men;}
   b.st='back';}
 function rtStep(b,budget){let spent=0;while(b.path.length){const n=b.path[0],c=tlStepCost(b.t,n);if(spent+c>budget+1e-6)break;spent+=c;b.t=n;b.path.shift();b.trail.push(n);}return !b.path.length;}
-function rtMonth(force){const S=rtState();if(!S||!tlEnsure())return;const mo=campaignMonth();if(!force&&S.mo===mo)return;S.mo=mo;const lines=[];
+function rtMonth(force,ext){const S=rtState();if(!S||!tlEnsure())return;const mo=campaignMonth();if(!force&&S.mo===mo)return;S.mo=mo;const lines=[];
   if(typeof lvMonth==="function")lvMonth(force);
   for(const b of S.bands){if(b.st==='dead'||b.st==='home')continue;b.trail=[b.t];
     if(b.st==='out'&&b.tg&&b.tg.kind==='conv'){const c=rtConvoys().find(x=>x.key===b.tg.id);if(c&&c.t!==b.tg.t){b.tg.t=c.t;rtPlan(b,c.t);}else if(!c){b.st='back';}}
@@ -83,7 +83,7 @@ function rtMonth(force){const S=rtState();if(!S||!tlEnsure())return;const mo=cam
     else if(done&&b.st==='back'){b.st='home';for(const h of (CG.lv?.herds||[]))if(h.with===b.id){h.with=null;h.own=b.tr==='bandit'?'xia':b.tr==='qiang'?'xia':b.tr;h.home=b.tr==='xia'||b.tr==='jin'?b.src:h.home;h.t=b.home;}}
     rtNotice(b,lines);}
   S.bands=S.bands.filter(b=>b.st!=='dead'&&b.st!=='home'||mo-b.born<1);
-  for(const l of lines)cgLog(l[0],l[1]);RT.vsig='';RT.t0=typeof CTIME!=='undefined'?CTIME:null;if(typeof MP!=='undefined')MP.ver++;}
+  for(const l of lines){if(ext)ext.push(l);else cgLog(l[0],l[1]);}RT.vsig='';RT.t0=typeof CTIME!=='undefined'?CTIME:null;if(typeof MP!=='undefined')MP.ver++;}
 {const old=beginBattlePhase;beginBattlePhase=function(){const go=CG&&CG.phase===2;const r=old.apply(this,arguments);try{if(go&&!RT.legacy)rtMonth();}catch(e){console.error('rt month',e);}return r;};}
 // robbed routes trade at 40% for two months
 {const old=tradeRoutes;tradeRoutes=function(){const out=old.apply(this,arguments);try{const S=CG&&CG.rt;if(S&&out)for(const r of out){const k=[r.a,r.b].sort().join('|');if((S.rob[k]||0)>campaignMonth())r.v=Math.round(r.v*.4);}}catch(e){}return out;};}

@@ -6,10 +6,10 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
 page.on('pageerror',e=>errors.push(e.stack));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await page.goto(url,{waitUntil:'networkidle'});await page.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady,null,{timeout:90000});
 const checks=await page.evaluate(async()=>{const checks=[],ok=(v,s)=>{if(!v)throw Error(s);checks.push(s);},raf=()=>new Promise(r=>requestAnimationFrame(r));coachSave({off:1,seen:{}});setLang('en');
- const month=(n,lines)=>{for(let i=0;i<n;i++){sfAI(lines||[]);CG.month=(CG.month||1)+1;}};
+ const month=(n,lines)=>{for(let i=0;i<n;i++){sfAI(lines||[]);if(window.__rt)__rt.rtMonth(true,lines);CG.month=(CG.month||1)+1;}};// t268: raids ride out as tile bands and resolve on the month's march
  __sw.cstart();if(CG.evQ)CG.evQ.length=0;CAMP.res.silver=3000;CG.T[HOME].st.grain=2000;let S=__si.siState();month(1);
- const W=()=>JSON.stringify({sf:CG.sf,T:CG.T,fr:CG.fr||null,xa:CG.xa||[],res:CAMP.res,fac:CG.fac,U:CG.U,uid:CG.uid,m:CG.month,fav:CG.fav||null});
- const R=s=>{const w=JSON.parse(s);CG.sf=w.sf;CG.T=w.T;if(w.fr)CG.fr=w.fr;else delete CG.fr;CG.xa=w.xa;CAMP.res=w.res;CG.fac=w.fac;CG.U=w.U;CG.uid=w.uid;CG.month=w.m;if(w.fav)CG.fav=w.fav;};
+ const W=()=>JSON.stringify({sf:CG.sf,T:CG.T,fr:CG.fr||null,xa:CG.xa||[],res:CAMP.res,fac:CG.fac,U:CG.U,uid:CG.uid,m:CG.month,fav:CG.fav||null,rt:CG.rt||null,lv:CG.lv||null});
+ const R=s=>{const w=JSON.parse(s);CG.sf=w.sf;CG.T=w.T;if(w.fr)CG.fr=w.fr;else delete CG.fr;CG.xa=w.xa;CAMP.res=w.res;CG.fac=w.fac;CG.U=w.U;CG.uid=w.uid;CG.month=w.m;if(w.fav)CG.fav=w.fav;CG.rt=w.rt;if(w.lv)CG.lv=w.lv;};
  const snap=W();S=CG.sf;
  ok(S.qpow>0&&Object.values(S.rank5).sort().join()==='1,2,3,4,5'&&S.rank5.qh>=1,`Qinghe has its own power score (${S.qpow}) and a place in a five-way ranking (#${S.rank5.qh})`);
  // stance determinism
