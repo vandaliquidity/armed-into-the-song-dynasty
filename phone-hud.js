@@ -19,6 +19,9 @@ function hphFit(s,x,y,sz,col,al,b,maxW){ctx.font=`${b||''}${sz}px "Segoe UI","Mi
     s=rep(s,"txt(st,VW/2,70,12,'#ffd8a0','center');","hphFit(st,VW/2,B.N?96:72,12,'#ffd8a0','center','',VW-24);");
     s=rep(s,"const w=330;panel(VW/2-w/2,46,w,26,.8);txt(","panel(8,58,VW-16,24,.8);hphFit(");
     s=rep(s,"${Tz('人',' men')}`,VW/2,63,12,'#ffe8b0','center','bold ');}","${Tz('人',' men')}`,VW/2,74,11,'#ffe8b0','center','bold ',VW-28);}");
+    // centre announcements (say) sat at VH*.2, under the squad list on a phone: drop them below it and keep them on screen
+    s=rep(s,"const y=VH*.2;ctx.font='bold 24px serif';const w=Math.max(ctx.measureText(m.zh).width,m.en.length*7.5)+40;","const y=Math.max(VH*.46,330);ctx.font='bold 24px serif';const w=Math.min(VW-12,Math.max(ctx.measureText(m.zh).width,m.en.length*7.5)+40);");
+    s=rep(s,"if(LANG!=='en')txt(m.zh,VW/2,y,22,'#ffe9b0','center','bold ');if(LANG!=='zh')txt(m.en,VW/2,LANG==='en'?y:y+18,LANG==='en'?18:13,'#ffe9b0','center');","if(LANG!=='en')hphFit(m.zh,VW/2,y,20,'#ffe9b0','center','bold ',VW-28);if(LANG!=='zh')hphFit(m.en,VW/2,LANG==='en'?y:y+18,LANG==='en'?16:12,'#ffe9b0','center','',VW-28);");
     (0,eval)(s);HPH.base=hphBaseHUD;}catch(e){console.error(e);}})();
 // compact squad + supplies on the left under the top band
 function hphSquad(){const n=B.squad.length,x=8,y0=B.N?104:82,w=166,rh=24;HPH.rows=[];
