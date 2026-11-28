@@ -40,7 +40,7 @@ slotOffsets=function(g,n){return fmOffsets(B&&B.form&&B.form[g]?fmShape(g):'loos
     const t=B.t||0;for(let i=0;i<n;i++){const s=sl[i];s.x+=Math.sin(t*.7+i*2.3)*.6;s.y+=Math.cos(t*.6+i*1.7)*.6;}}};}
 // Keep men in their slots while fighting: hold-formation soldiers do not
 // drift far from the line; per-unit move orders hand back to the block.
-{const old=troopOrder;troopOrder=function(u,dt){const fm=u.ord&&u.ord.fm,r=old.apply(this,arguments);if(fm&&u.kind==='troop'&&u.ord&&u.ord.type==='hold'){u.ord=null;return false;}return r;};}
+{const old=troopOrder;troopOrder=function(u,dt){const fm=u.ord&&u.ord.fm;if(fm&&u.ord.type==='move'){u.ord.ft=(u.ord.ft||0)+dt;const d=Math.hypot(u.ord.x-u.x,u.ord.y-u.y);if((u.ord.ft>5&&d<60)||u.ord.ft>14){u.ord=null;return false;}}const r=old.apply(this,arguments);if(fm&&u.kind==='troop'&&u.ord&&u.ord.type==='hold'){u.ord=null;return false;}return r;};}
 {const old=updTroop;updTroop=function(u,dt){
   if(u.ord&&u.ord.fm&&u.ord.type==='tacticalAdvance'&&Math.hypot(u.ord.x-u.x,u.ord.y-u.y)<10)u.ord=null;
   old.apply(this,arguments);
