@@ -45,7 +45,7 @@ html body{font-family:"Segoe UI","Microsoft YaHei",sans-serif}
 #campUI[data-view] .res,#campUI[data-view] .wk,#campUI[data-view] .ucard{background:linear-gradient(#34423588,#202c2388);border-color:#58654d;border-radius:6px}
 #campUI[data-view] .bar2{background:#0b1711;border-color:#475c46;height:6px}#campUI[data-view] .bar2>i{background:linear-gradient(90deg,#8c9a6b,#d0b677)}
 #campUI[data-view] .chip{border-color:#657253;background:#1d2c23;color:#dfddc4;padding:3px 8px}
-#campUI[data-view="cvil"]>.panel:not(.modal){border-radius:9px;padding:16px!important;box-sizing:content-box;right:12px!important;top:12px!important;bottom:12px!important;width:310px!important}
+#campUI[data-view="cvil"]>.panel:not(.modal):not(.vw-dlg):not(#villageResidentCard){border-radius:9px;padding:16px!important;box-sizing:content-box;right:12px!important;top:12px!important;bottom:12px!important;width:310px!important}
 #campUI[data-view="cvil"] .res b{font-variant-numeric:tabular-nums}#campUI[data-view] h2{font-family:Georgia,"Microsoft YaHei",serif;font-weight:500;letter-spacing:.4px;font-size:24px;color:#eed3a0;margin-bottom:14px}
 #campUI[data-view] table td{padding:7px 5px;border-bottom:1px solid #ffffff0b}
 @media(max-width:1250px){#campUI .campaign-top{grid-template-columns:170px minmax(0,1fr) 170px;gap:9px;padding:10px!important}.campaign-brand strong{font-size:15px}.campaign-seal{width:32px;height:42px;font-size:24px}.campaign-eyebrow{font-size:8px;letter-spacing:1px}.resource-tile{padding:5px}.resource-tile b{font-size:17px}.resource-tile .label{font-size:9px}#campUI .campaign-top #cNext{min-width:160px!important;font-size:12px!important}.campaign-action .cadence{font-size:9px}.campaign-date{font-size:10px}.chapter-strip{display:none}}

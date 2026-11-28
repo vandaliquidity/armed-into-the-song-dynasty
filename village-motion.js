@@ -32,13 +32,17 @@ function moveTo(o,tx,ty,vmax,acc,dt){const dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,d
 logvStep=function(id,dt){const V=LOGV[id];if(!V)return;logvPrune(V);const lane=503;V.drops=V.drops||[];V._pk=V._pk||[];
   const work=V.out.length+V.in.length+V.car.length;const wantC=work?clamp(Math.ceil(work/6),2,4):0;
   let waiting=0;for(const c of V.carts)if(!c.go)waiting++;
-  while(waiting<wantC){const i=V.carts.length;const inb=V.in.length>0&&!V.out.length;V.carts.push({x:VZ.store[0]-160-i*90,px:VZ.store[0]+140+(i%4)*150,y:lane,load:inb?6:0,arr:0,go:0,dir:1,v:0,od:0});waiting++;}
+  // v0.71 (t269): carts come in and leave only through the village gate (village-gate.js), never through a wall
+  const GT=typeof vgGate==='function'?vgGate():null;
+  while(waiting<wantC){const i=V.carts.length;const inb=V.in.length>0&&!V.out.length;const c={x:VZ.store[0]-160-i*90,px:VZ.store[0]+140+(i%4)*150,y:lane,load:inb?6:0,arr:0,go:0,dir:1,v:0,od:0};
+   if(GT){c.x=GT.far.x+(i%2?18:-18);c.y=GT.far.y+i*70;c.P=vgPath({x:c.x,y:c.y},{x:c.px,y:lane});c.k=0;}V.carts.push(c);waiting++;}
   for(const c of V.carts){c.v=c.v||0;
+    if(c.P){const s=vgFollow(c,c.go?60:120,dt);c.od=(c.od||0)+s;if(c.k>=c.P.length){c.P=null;if(c.go)c.gone=1;else{c.arr=1;c.v=0;c.x=c.px;c.y=lane;c.f=0;}}continue;}
     if(c.go){c.v=Math.min(60,c.v+MOTION.cartAcc*.6*dt);const s=c.v*dt;c.x+=c.dir*s;c.od=(c.od||0)+s;continue;}
     if(!c.arr){const y0=c.y;const s=moveTo(c,c.px,c.y,120,MOTION.cartAcc,dt);c.y=y0;c.od=(c.od||0)+s;if(Math.abs(c.x-c.px)<.7&&c.v<1){c.x=c.px;c.arr=1;c.v=0;}}}
   let pending=V.drops.length;
-  if(!work&&!pending)for(const c of V.carts)if(!c.go&&c.arr){c.go=1;c.v=0;c.dir=c.x<VWW/2?-1:1;}
-  for(let i=V.carts.length-1;i>=0;i--){const c=V.carts[i];if(c.x<=-260||c.x>=VWW+260)V.carts.splice(i,1);}
+  if(!work&&!pending)for(const c of V.carts)if(!c.go&&c.arr){c.go=1;c.v=0;c.dir=c.x<VWW/2?-1:1;if(GT){c.P=vgPath({x:c.x,y:c.y},GT.far);c.k=0;}}
+  for(let i=V.carts.length-1;i>=0;i--){const c=V.carts[i];if(c.gone||c.x<=-260||c.x>=VWW+260)V.carts.splice(i,1);}
   const parked=V._pk;parked.length=0;for(const c of V.carts)if(c.arr&&!c.go)parked.push(c);
   for(let i=V.drops.length-1;i>=0;i--){const d=V.drops[i];d.t+=dt/.32;if(d.t>=1){if(d.cart)d.cart.load=(d.cart.load||0)+1;V.drops.splice(i,1);}}
   if(!parked.length)return;
@@ -60,7 +64,7 @@ logvStep=function(id,dt){const V=LOGV[id];if(!V)return;logvPrune(V);const lane=5
         else{r.cart.load=Math.max(0,(r.cart.load||0)-1);}r.c=null;r.hold=null;r.phase=null;r.lift=null;r.wait=.25;}}}
   if(!V.out.length&&!V.in.length&&!V.drops.length&&V.car.every(r=>!r.c)){V.car.length=0;}};
 logvDraw=function(add,g,t,dt){const id=CVIL.id,V=LOGV[id];if(!V)return;logvStep(id,dt);
-  for(const c of V.carts)add(c.y+20,()=>{const moving=c.go||!c.arr;sprUnit('oxcart',c.x,c.y+20,14,c.go?(c.dir>0?0:Math.PI):0,moving?Math.floor((c.od||0)/7)%4:0);const n=Math.min(6,c.load||0);
+  for(const c of V.carts)add(c.y+20,()=>{const moving=c.go||!c.arr;sprUnit('oxcart',c.x,c.y+20,14,c.f!=null&&(c.P||c.go)?c.f:c.go?(c.dir>0?0:Math.PI):0,moving?Math.floor((c.od||0)/7)%4:0);const n=Math.min(6,c.load||0);
     for(let j=0;j<n;j++)sprProp('stk',c.x-14-(j%3)*8,c.y+8-Math.floor(j/3)*6,[0,3,5,6,9,0][j%6],.3);});
   for(const r of V.car){if(r.job==null&&!r.idle&&r.wait>0)continue;const fr=r.mv?frontierWalkFrame(r.sp,r.ph):0;add(r.y,()=>{
     if(r.hold&&r.hold.k==='horse'){sprProp('animal',r.x+12*Math.cos((r.f||0)+1.4),r.y+2,4,.55);}
