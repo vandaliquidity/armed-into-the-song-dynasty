@@ -1,0 +1,66 @@
+// t271: tight battle formations and the pre-battle deployment phase.
+const {chromium}=require('playwright');const {startServer,browserOptions}=require('./server.cjs');
+(async()=>{const {server,url}=await startServer();let b;const log=[];try{b=await chromium.launch(browserOptions());const errors=[];
+ const ok=(v,m)=>{if(!v)throw Error(m);log.push(m);};
+ const setup=async(ctx)=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.stack));await p.goto(url,{waitUntil:'networkidle'});await p.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');
+   window.fx=(fresh=true)=>{B=null;showCamp();if(fresh){__sw.cstart();CG.supplyAuto=false;}const q={type:'atk',terr:'majia',army:journeyLeader().id};CG.queue=[q];CG.phase=3;saveGame();beginSkirm(q);setSel([]);return q;};
+   window.slotDev=()=>{const r={};for(const g of TROOP_ORDER){const us=groupUnits(g);if(!us.length)continue;const sl=B.slots[g];let d=0,mx=0;for(const u of us){const e=Math.hypot(sl[u.gi].x-u.x,sl[u.gi].y-u.y);d+=e;mx=Math.max(mx,e);}r[g]={n:us.length,avg:d/us.length,max:mx,gi:new Set(us.map(u=>u.gi)).size};}return r;};
+   window.minOwn=()=>{const own=B.units.filter(u=>u.team===0&&!u.dead&&selectable(u));let m=1e9;for(let i=0;i<own.length;i++)for(let j=i+1;j<own.length;j++)m=Math.min(m,Math.hypot(own[i].x-own[j].x,own[i].y-own[j].y));return m;};});return p;};
+ // ---------- desktop
+ const dctx=await b.newContext({viewport:{width:1440,height:900}});const p=await setup(dctx);
+ const slots=await p.evaluate(()=>{const bad=[];for(const g of ['militia','spear','shield','archer','xbow','fire','cav','gun'])for(const sh of __fm.FM.SH)for(const n of [1,5,12,30,61]){const o=__fm.offsets(sh,g,n),sp=__fm.FM.SP[g];if(o.length!==n)bad.push([g,sh,n,'count']);let mn=1e9;const nn=o.map(()=>1e9);for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=Math.hypot(o[i][0]-o[j][0],o[i][1]-o[j][1]);mn=Math.min(mn,d);nn[i]=Math.min(nn[i],d);nn[j]=Math.min(nn[j],d);}
+   if(n>1&&mn<sp*(sh==='loose'?1.1:.86))bad.push([g,sh,n,'tight',mn]);if(n>1&&sh!=='loose'&&Math.max(...nn)>sp*1.05)bad.push([g,sh,n,'gap',Math.max(...nn)]);if(n>1&&sh==='loose'&&Math.max(...nn)<sp*1.3)bad.push([g,sh,n,'loose']);}return bad;});
+ ok(!slots.length,'every formation shape gives exactly one slot per man with close, even spacing and no overlaps '+JSON.stringify(slots.slice(0,3)));
+ const shapes=await p.evaluate(()=>{const s=n=>__fm.offsets(n,'spear',24);const depth=o=>Math.max(...o.map(q=>-q[0])),width=o=>Math.max(...o.map(q=>Math.abs(q[1])));const w=__fm.offsets('wedge','cav',10);return {col:depth(s('column'))>width(s('column'))*.8,line:width(s('line'))>depth(s('line'))*3,wedge:w[0][0]===0&&w.slice(1).every(q=>q[0]<0),stag:__fm.offsets('stagger','xbow',12).some(q=>q[1]%19!==0),def:[__fm.FM.DEF.spear,__fm.FM.DEF.xbow,__fm.FM.DEF.cav,__fm.FM.DEF.fire]};});
+ ok(shapes.col&&shapes.line&&shapes.wedge&&shapes.stag&&shapes.def.join()==='column,stagger,wedge,line','spears default to a deep block, crossbows to staggered firing ranks, cavalry to a wedge and fire lances to a line');
+ await p.evaluate(()=>fx());
+ const d0=await p.evaluate(()=>({dep:B.tactics.deploying,D:!!__fm.D,panel:!!document.querySelector('#fmDeploy'),rows:document.querySelectorAll('#fmDeploy .fm-g').length,groups:TROOP_ORDER.filter(g=>groupUnits(g).length).length,pre:[...document.querySelectorAll('#fmDeploy [data-pre]')].map(b=>b.dataset.pre+(b.disabled?'-off':'')),start:!!document.querySelector('#fmStart'),min:minOwn(),inZone:TROOP_ORDER.every(g=>groupUnits(g).every(u=>{const z=__fm.D.zone;return u.x>=z.x0&&u.x<=z.x1&&u.y>=z.y0&&u.y<=z.y1;}))}));
+ ok(d0.dep&&d0.D&&d0.panel&&d0.rows===d0.groups&&d0.start,'a regular field battle opens the deployment panel with every company listed and a Start battle button');
+ ok(d0.pre.join()==='wall,crescent,fort-off,auto','army presets: spear wall, crescent, auto; the fortified line waits for the Stakes research');
+ ok(d0.min>=17&&d0.inZone,'auto-deploy puts every company inside the deployment zone with no soldiers overlapping: '+d0.min.toFixed(1));
+ const drag=await p.evaluate(()=>{const g='spear',sl=B.slots[g][B.slots[g].length>>1];const a=w2s(sl.x,sl.y);return {a,o:[B.orders[g].x,B.orders[g].y]};});
+ await p.mouse.move(drag.a.x,drag.a.y);await p.mouse.down();await p.mouse.move(drag.a.x-60,drag.a.y-30,{steps:5});await p.mouse.up();
+ const d1=await p.evaluate(o=>({moved:Math.hypot(B.orders.spear.x-o[0],B.orders.spear.y-o[1]),dev:slotDev().spear,sel:B.sel.size,dep:B.tactics.deploying,min:minOwn()}),drag.o);
+ ok(d1.moved>20&&d1.dev.max<1.5&&d1.sel===0&&d1.dep,'dragging a company with the mouse moves its whole block; it does not box-select or start the battle');
+ ok(d1.min>=17,'companies dropped onto each other step aside instead of overlapping: '+d1.min.toFixed(1));
+ await p.click('#fmDeploy [data-g="spear"][data-shape="line"]');const f0=await p.evaluate(()=>B.orders.xbow.f);await p.click('#fmDeploy [data-g="xbow"][data-turn="0.3927"]');
+ const d2=await p.evaluate(f0=>({shape:__fm.shape('spear'),hud:FORM_OF.spear,turn:B.orders.xbow.f-f0,face:groupUnits('xbow').every(u=>Math.abs(angDiff(u.face,B.orders.xbow.f))<.01)}),f0);
+ ok(d2.shape==='line'&&d2.hud==='line'&&Math.abs(d2.turn-.3927)<.001&&d2.face,'per-company formation and facing buttons reshape and turn the block');
+ await p.evaluate(()=>{CG.tech.done.stakes=1;__fm.paint();});await p.click('#fmDeploy [data-pre="fort"]');
+ const d3=await p.evaluate(()=>({st:!!B.fmStakes,pre:__fm.D.preset,min:minOwn()}));ok(d3.st&&d3.pre==='fort'&&d3.min>=17,'with Stakes researched the fortified line plants stakes in front of the line');
+ await p.click('#fmDeploy [data-pre="wall"]');await p.click('#fmDeploy [data-g="militia"][data-shape="column"]');
+ const mem0=await p.evaluate(()=>({x:B.orders.militia.x-__fm.D.base.x,y:B.orders.militia.y-__fm.D.base.y}));
+ await p.click('#fmStart');
+ const s0=await p.evaluate(()=>({dep:B.tactics.deploying,panel:!!document.querySelector('#fmDeploy'),mem:CG.fmDep&&CG.fmDep[String(SK_SNAP.q.army)]}));
+ ok(!s0.dep&&!s0.panel&&s0.mem&&s0.mem.s.militia==='column','Start battle resumes the fight and remembers this army\'s deployment');
+ const hold=await p.evaluate(()=>{for(const u of B.units)if(u.team===1){u.x=200;u.y=200;u.goal=null;u.tgt=null;}rebuildHash();for(let i=0;i<160;i++){for(const u of B.units)if(u.team===1&&!u.dead){u.x=200;u.y=200;}updateBattle(.05);}return {dev:slotDev(),min:minOwn()};});
+ ok(Object.values(hold.dev).every(r=>r.avg<4&&r.gi===r.n),'after eight seconds the companies still stand in their slots '+JSON.stringify(hold.dev));
+ const casualty=await p.evaluate(()=>{const sp=groupUnits('spear');const n=sp.length;for(const u of sp.slice(0,Math.min(5,n-2)))u.dead=true;for(let i=0;i<100;i++){for(const u of B.units)if(u.team===1&&!u.dead){u.x=200;u.y=200;}updateBattle(.05);}const r=slotDev().spear;return {n,left:r.n,r,slots:B.slots.spear.length};});
+ ok(casualty.left===casualty.slots&&casualty.r.gi===casualty.left&&casualty.r.max<6,'when men fall the block closes the gaps: one man per slot, all back in rank '+JSON.stringify(casualty));
+ const move=await p.evaluate(()=>{const us=groupUnits('xbow');setSel(us);const c=us.reduce((a,u)=>({x:a.x+u.x/us.length,y:a.y+u.y/us.length}),{x:0,y:0});cmdMove(us,c.x+140,c.y+50);for(let i=0;i<220;i++){for(const u of B.units)if(u.team===1&&!u.dead){u.x=200;u.y=200;}updateBattle(.05);}return {dev:slotDev().xbow,ord:us.filter(u=>u.ord).length};});
+ ok(move.dev.avg<4&&move.ord===0,'a move order marches the company as a block and it re-forms its ranks on arrival '+JSON.stringify(move));
+ const combat=await p.evaluate(()=>{fx(false);const D=__fm.D;const rem=D&&D.remembered;const mx=B.orders.militia.x-D.base.x,my=B.orders.militia.y-D.base.y;__fm.start();let t=0;for(;t<30&&!B.over;t+=.05)updateBattle(.05);return {rem,shape:__fm.shape('militia'),mx,my,dev:slotDev(),t};});
+ ok(combat.rem&&combat.shape==='column'&&Math.abs(combat.mx-mem0.x)<2&&Math.abs(combat.my-mem0.y)<2,'the next battle with the same army restores its last deployment');
+ const saved=await p.evaluate(()=>{saveGame();const k=String(SK_SNAP.q.army),before=JSON.stringify(CG.fmDep[k]);loadGame&&loadGame();return {same:JSON.stringify(CG.fmDep&&CG.fmDep[k])===before};});
+ ok(saved.same,'the remembered deployment survives save and load');
+ const cohesion=await p.evaluate(()=>{const u=groupUnits('spear')[0],src=B.units.find(o=>o.team===1&&!o.dead);if(!u||!src)return null;const sl=B.slots.spear[u.gi];u.x=sl.x;u.y=sl.y;u.inv=0;src.x=u.x;src.y=u.y-30;u.hp=u.maxhp;damage(u,10,src,{kind:'melee'});const a=u.maxhp-u.hp;u.x+=40;u.hp=u.maxhp;damage(u,10,src,{kind:'melee'});const c=u.maxhp-u.hp;return {a,c};});
+ ok(cohesion&&cohesion.a<cohesion.c,'men holding their rank take a little less damage than stragglers (internal cohesion)');
+ const ui=await p.evaluate(()=>!/odds|%|×\s*\d\.\d/i.test(document.querySelector('#fmDeploy')?.textContent||''));ok(ui,'the deployment panel shows no odds or modifiers');
+ // tutorials: no deploy phase, missions still winnable
+ const tut=await p.evaluate(()=>{const res=[];__sw.cstart();B=null;beginBattle(0);res.push({tut:!!B.tut,D:!!__fm.D,dep:!!B.tactics?.deploying,panel:!!document.querySelector('#fmDeploy')});
+   for(const m of [0,1]){let won=0;for(let k=0;k<3&&!won;k++){__sw.cstart();B=null;beginBattle(m,{noTut:1});for(let t=0;t<900&&!B.over;t+=.05){if(((t*20)|0)%20===0){B.sel=new Set(TROOP_ORDER.filter(g=>groupUnits(g).length));if(m===0){const f=B.units.filter(u=>u.team===1&&!u.dead).sort((a,b)=>Math.hypot(a.x-B.key.x,a.y-B.key.y)-Math.hypot(b.x-B.key.x,b.y-B.key.y))[0];if(f){issueOrder('charge',f.x,f.y,0);for(const s of B.squad)if(!s.dead)s.ord={type:'attack',tgt:f};}}else{const w=B.units.find(u=>u.kind==='cart'&&!u.dead)||B.units.find(u=>u.cart&&!u.dead);const L=B.ctrlBody();if(w){for(const g of B.sel)B.orders[g]={type:'follow'};L.ord={type:'move',x:w.x,y:w.y};}}}updateBattle(.05);}if(B.over&&B.over.win)won=1;}res.push(won);}return res;});
+ ok(tut[0].tut&&!tut[0].D&&!tut[0].dep&&!tut[0].panel,'scripted tutorial battles skip the deployment phase');
+ ok(tut[1]&&tut[2],'Mission 1 and Mission 2 are still winnable with formations on');
+ // ---------- phone
+ const mctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});const m=await setup(mctx);await m.evaluate(()=>fx());
+ const mb=await m.evaluate(()=>{const r=document.querySelector('#fmDeploy').getBoundingClientRect(),s=document.querySelector('#fmStart').getBoundingClientRect();const g=B.slots.militia[B.slots.militia.length>>1];return {r:[r.left,r.right,r.top,r.bottom],s:[s.top,s.bottom],chips:document.querySelectorAll('#fmDeploy .fm-chips button').length,shown:[...document.querySelectorAll('#fmDeploy .fm-g')].filter(e=>getComputedStyle(e).display!=='none').length,o:[B.orders.militia.x,B.orders.militia.y],a:w2s(g.x,g.y)};});
+ ok(mb.r[0]>=0&&mb.r[1]<=390.5&&mb.r[3]<=844.5&&mb.r[2]>844*.55&&mb.s[1]<=844.5,'on a phone the deployment sheet fits the bottom of the screen and leaves the field visible');
+ ok(mb.chips>=2&&mb.shown===1&&mb.a.y<mb.r[2]&&mb.a.y>0,'on a phone one company is edited at a time and the formations are visible above the sheet');
+ const cdp=await mctx.newCDPSession(m);const tp=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+ await tp('touchStart',mb.a.x,mb.a.y);for(let i=1;i<=6;i++){await tp('touchMove',mb.a.x+i*8,mb.a.y-i*6);await m.waitForTimeout(16);}await tp('touchEnd');
+ const mt=await m.evaluate(o=>({moved:Math.hypot(B.orders.militia.x-o[0],B.orders.militia.y-o[1]),dep:B.tactics.deploying}),mb.o);ok(mt.moved>15&&mt.dep,'a company can be dragged with touch');
+ await m.tap('#fmDeploy .fm-chips [data-sel="xbow"]');await m.tap('#fmDeploy .fm-g.on [data-shape="line"]');const ms=await m.evaluate(()=>__fm.shape('xbow'));ok(ms==='line','touch picks a formation for the chosen company');
+ await m.tap('#fmStart');const me=await m.evaluate(()=>({dep:B.tactics.deploying,panel:!!document.querySelector('#fmDeploy')}));ok(!me.dep&&!me.panel,'Start battle works by touch');
+ ok(!errors.length,'no page errors '+errors.join('\n').slice(0,600));
+ console.log(JSON.stringify({ok:true,log},null,1));
+}catch(e){console.error(e.message);console.log(JSON.stringify(log,null,1));process.exitCode=1;}finally{await b?.close();server.close();}})();
