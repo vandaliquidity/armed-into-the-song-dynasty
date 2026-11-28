@@ -35,11 +35,14 @@ function tlBuild(){if(TL.ready)return TL;if(typeof CL==='undefined'||!CL.terr)re
   const rseq=[];for(const r of RIVERS){const pts=r.pts.map(p=>cwp(p[0],p[1])),seq=[];for(let i=1;i<pts.length;i++)tlLine(pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y,t=>{if(seq[seq.length-1]!==t)seq.push(t);});for(const t of seq)ter[t]=TRV;rseq.push([r,seq]);}
   TL.tt=new Map();TL.town={};for(const c of CL.terr){const p=tPos(c.id),t=tlOf(p.x,p.y);TL.town[c.id]=t;if(!TL.tt.has(t))TL.tt.set(t,c.id);ter[t]=TTW;}
   // the old roads become passes and bridges where they cross a ridge or a river
-  for(const [a,b] of CL.links){const p=tPos(a),q=tPos(b);if(Math.hypot(p.x-q.x,p.y-q.y)>900)continue;tlLine(p.x,p.y,q.x,q.y,t=>{if(ter[t]===TMT)ter[t]=TPA;else if(ter[t]===TRV)ter[t]=TBR;});}
+  for(const [a,b] of CL.links){const p=tPos(a),q=tPos(b);if(Math.hypot(p.x-q.x,p.y-q.y)>900)continue;const seq=[];tlLine(p.x,p.y,q.x,q.y,t=>seq.push(t));
+    // a road crossing a river gets a bridge; one that runs along the river for a stretch gets none (fords are carved below if needed)
+    let run=[];const flush=()=>{if(run.length&&run.length<=4)for(const t of run)ter[t]=TBR;run=[];};
+    for(const t of seq){if(ter[t]===TMT)ter[t]=TPA;if(ter[t]===TRV||ter[t]===TBR)run.push(t);else flush();}flush();}
   for(const [r,seq] of rseq){const step=r.w>=5?11:8;for(let i=4;i<seq.length;i+=step)if(ter[seq[i]]===TRV)ter[seq[i]]=TFO;}
   const cost=new Float32Array(N);TL.cost=cost;const rc=()=>{for(let t=0;t<N;t++)cost[t]=TL_T[ter[t]].c;};rc();
   // every settlement must be reachable from Qinghe: carve a pass or a ford toward the nearest reached one
-  for(let guard=0;guard<40;guard++){const seen=tlFlood(TL.town[HOME]);const miss=CL.terr.filter(c=>!seen[TL.town[c.id]]);if(!miss.length)break;
+  for(let guard=0;guard<160;guard++){const seen=tlFlood(TL.town[HOME]);const miss=CL.terr.filter(c=>!seen[TL.town[c.id]]);if(!miss.length)break;
     const c=miss[0],p=tPos(c.id);let best=null,bd=1e9;for(const o of CL.terr){if(!seen[TL.town[o.id]])continue;const q=tPos(o.id),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<bd){bd=d;best=q;}}
     if(!best)break;tlLine(p.x,p.y,best.x,best.y,t=>{if(ter[t]===TMT)ter[t]=TPA;else if(ter[t]===TRV)ter[t]=TFO;});rc();}
   TL.fords=[];TL.bridges=[];TL.passes=[];for(let t=0;t<N;t++){if(ter[t]===TFO)TL.fords.push(t);else if(ter[t]===TBR)TL.bridges.push(t);else if(ter[t]===TPA)TL.passes.push(t);}
@@ -59,7 +62,8 @@ function tlStepCost(a,b){const W=TL.W,d=(a%W!==b%W)&&(Math.floor(a/W)!==Math.flo
 function tlPath(s,g,block){tlEnsure();if(s==null||g==null)return null;if(s===g)return Object.assign([],{cost:0});if(!tlPass(g))return null;block=block||tlBlocks(g);
   const W=TL.W,G=TL.g,F=TL.from,ST=TL.stamp,gen=++TL.gen,gi=g%W,gj=(g-gi)/W,h=t=>{const di=Math.abs(t%W-gi),dj=Math.abs(Math.floor(t/W)-gj);return Math.max(di,dj)+(Math.SQRT2-1)*Math.min(di,dj);};
   const H=tlHeap();ST[s]=gen;G[s]=0;F[s]=-1;H.push(h(s),s);let n=0;
-  while(H.size){const t=H.pop();if(t===g)break;if(++n>W*TL.H*8)return null;const gt=G[t];tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+TL.cost[m]*mul;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;H.push(c+h(m),m);}});}
+  const CL0=TL.cl||(TL.cl=new Uint32Array(W*TL.H));
+  while(H.size){const t=H.pop();if(t===g)break;if(CL0[t]===gen)continue;CL0[t]=gen;if(++n>W*TL.H*2)return null;const gt=G[t];tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+TL.cost[m]*mul;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;H.push(c+h(m),m);}});}
   if(ST[g]!==gen)return null;const p=[];for(let t=g;t!==s;t=F[t])p.push(t);p.reverse();p.cost=G[g];return p;}
 // cost-limited Dijkstra from several sources: f(tile,cost) for every tile reached
 function tlReach(srcs,max,f,block){tlEnsure();const G=TL.g,ST=TL.stamp,gen=++TL.gen,H=tlHeap();block=block||new Set();
@@ -73,6 +77,8 @@ function tlAnchor(t,prev){const p=tlXY(t);let best=null,bd=1e9;for(const c of CL
 function tlPlace(a,t){a.tile=t;const id=TL.tt.get(t);if(id&&CG.T[id].own!=='xia'&&CG.T[id].own!=='jin'){a.loc=id;a.field=0;}else{a.loc=tlAnchor(t,a.loc);a.field=1;}a._ls=a.loc;}
 function tlGoalTile(goal){return typeof goal==='string'?TL.town[goal]:goal;}
 function tlArmyPath(a,goal){const s=tlArmyTile(a),g=tlGoalTile(goal);return tlPath(s,g);}
+// legacy code reads a.route?.length as 'has a march order': mirror a town goal there
+function tlSync(a){a.route=a.tp&&typeof a.tp.g==='string'?[a.tp.g]:null;}
 function tlEnemy(id){const o=CG.T[id]?.own;return o==='xia'||o==='jin';}
 // order: a town id or a tile. Within one season's march of a town the legacy order (a.dest) is used so battles,
 // claims, holdings and the tutorial all behave as before; farther goals are walked a season at a time.
@@ -80,7 +86,7 @@ function tlOrder(a,goal,raid){if(!a)return false;const p=tlArmyPath(a,goal);if(!
   if(!p.length){a.tp=null;a.dest=null;return true;}
   a.tp={g:goal,p:p.slice(),c:Math.round(p.cost*10)/10};a.dest=null;a.raid=0;
   if(CG.phase===2&&typeof goal==='string'&&p.cost<=TL.MP+1e-6&&!(goal===a.loc&&a.field)){const ok=orderMarch(a,goal);if(ok&&a.dest){a.tp=null;a.raid=raid&&tlEnemy(goal)?1:0;}else if(!ok){a.tp=null;return false;}}
-  if(typeof MP!=='undefined')MP.ver++;return true;}
+  tlSync(a);if(typeof MP!=='undefined')MP.ver++;return true;}
 {const old=orderMarch;orderMarch=function(a,to){if(!a||!CG||CG.phase!==2||!CT[to])return old.apply(this,arguments);tlEnsure();
   if(a._tlo)return old.apply(this,arguments);
   const adj=(CADJ[a.loc]||[]).includes(to);
@@ -88,9 +94,9 @@ function tlOrder(a,goal,raid){if(!a)return false;const p=tlArmyPath(a,goal);if(!
   const p=tlArmyPath(a,to);if(!p)return false;
   if(p.cost<=TL.MP+1e-6&&!(a.field&&to===a.loc)){const L=CADJ[a.loc],had=L.includes(to);if(!had)L.push(to);a._tlo=1;let r;try{r=old.apply(this,arguments);}finally{delete a._tlo;if(!had){const i=L.indexOf(to);if(i>=0)L.splice(i,1);}}if(r)a.tp=null;return r;}
   const o=CG.T[to].own;if((o==='xia'||o==='jin'||o==='free')&&!armySupplied(a)&&!SUPP.has(to)){cgLog('⚠',Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));return false;}
-  a.tp={g:to,p:p.slice(),c:Math.round(p.cost*10)/10};a.dest=null;a.raid=0;sfx('order');if(CG.tut===3)CG.tut=4;return true;};}
+  a.tp={g:to,p:p.slice(),c:Math.round(p.cost*10)/10};a.dest=null;a.raid=0;tlSync(a);sfx('order');if(CG.tut===3)CG.tut=4;return true;};}
 // a season's march for every band walking a tile route; on the season it reaches its town the legacy order fires
-function tlMarch(){for(const a of CG.armies){if(a.dest){if(a.tp&&a.tp.g===a.dest)a.tp=null;continue;}if(!a.tp||!a.tp.p||!a.tp.p.length){a.tp=null;continue;}
+function tlMarch(){for(const a of CG.armies){if(a.tp&&typeof a.tp.g==='string'&&!(a.route&&a.route.length)){a.tp=null;continue;}/* cancelled by legacy code */if(a.dest){if(a.tp&&a.tp.g===a.dest)a.tp=null;continue;}if(!a.tp||!a.tp.p||!a.tp.p.length){a.tp=null;continue;}
     const g=a.tp.g,gt=tlGoalTile(g),P=a.tp.p;let cur=tlArmyTile(a),spent=0,k=-1;
     // re-plan if the way is now blocked (a town changed hands)
     const B=tlBlocks(gt);if(P.some(t=>B.has(t)||!tlPass(t))){const np=tlPath(cur,gt,B);if(!np){cgLog('⚠',armyName(a)+' · '+Ts('道路断绝，停止行军','the way is blocked; the march halts'));a.tp=null;continue;}a.tp.p=np.slice();}
@@ -102,13 +108,14 @@ function tlMarch(){for(const a of CG.armies){if(a.dest){if(a.tp&&a.tp.g===a.dest
       if(g===a.loc&&!a.field){a.tp=null;continue;}
       a.dest=g;a.raid=a.rtsRaid&&tlEnemy(g)?1:0;a.tp=null;continue;}
     if(k<0){continue;}
-    tlPlace(a,Q[k]);a.tp.p=Q.slice(k+1);if(!a.tp.p.length)a.tp=null;}}
+    tlPlace(a,Q[k]);a.tp.p=Q.slice(k+1);if(!a.tp.p.length)a.tp=null;}
+  for(const a of CG.armies)tlSync(a);}
 {const old=beginBattlePhase;beginBattlePhase=function(){try{if(CG&&CG.phase===2){tlEnsure();tlMarch();}}catch(e){console.error('tl march',e);}return old.apply(this,arguments);};}
 // the legacy one-hop route planner now plans over tiles
 rtsPath=function(a,to){if(!CT[to])return null;tlEnsure();if(to===a.loc&&!a.field)return [];const p=tlArmyPath(a,to);return p;};
 rtsEta=function(a,path){if(!path)return null;if(!path.length)return {turns:0,days:0,km:0};const km=Math.round(path.cost*TL.KM);return {turns:tlTurns(path.cost),days:Math.max(1,Math.round(km/20)),km};};
 rtsPts=function(a,path){const s=tlXY(tlArmyTile(a));return [s,...path.map(tlXY)].map(p=>c2s(p.x,p.y));};
-rtsTake=function(a){a.route=null;};
+rtsTake=function(a){tlSync(a);};
 rtsGo=function(as,to,raid){let n=0;for(const a of as){const p=rtsPath(a,to);if(!p){cgLog('⚠',armyName(a)+' · '+Ts(LR.noRoute.zh,LR.noRoute.en));continue;}
     if(!p.length){a.tp=null;a.dest=null;n++;continue;}const k=rtsEtaTxt(rtsEta(a,p));if(!tlOrder(a,to,raid))continue;
     cgLog('⚑',Ts(...rtsFill(CG.phase===2?LR.marching:LR.setOut,{a:[armyName(a),armyName(a)],t:[CT[to].zh,CT[to].en],k})));n++;}
@@ -134,8 +141,13 @@ function tlPaintBase(q,x0,y0,w,h,k){if(!tlEnsure())return;const S=TL.S,i0=Math.m
 if(typeof mapBaseLayers==='function'){const old=mapBaseLayers;mapBaseLayers=function(q,A,x0,y0,w,h,k){old.apply(this,arguments);try{tlPaintBase(q,x0,y0,w,h,k);}catch(e){console.error('tl base',e);}};MAPB.tiles.clear();MAPB.lo=null;}
 // crossings drawn above the rivers; the old link lines are not drawn any more
 function tlDrawCrossings(g){if(!TL.ready)return;const sc=iconScale(),z=CC.z,S=TL.S;if(z<.32)return;const vis=t=>{const p=tlXY(t),s=c2s(p.x,p.y);return s.x>-20&&s.x<VW+20&&s.y>-20&&s.y<VH+20?s:null;};
-  g.save();for(const t of TL.bridges){const s=vis(t);if(!s)continue;const w=S*.55*z;g.fillStyle='#8a6438';g.strokeStyle='#3e2a14';g.lineWidth=1.2;g.fillRect(s.x-w,s.y-w*.28,w*2,w*.56);g.strokeRect(s.x-w,s.y-w*.28,w*2,w*.56);
-    g.beginPath();for(let k=-2;k<=2;k++){g.moveTo(s.x+k*w*.4,s.y-w*.28);g.lineTo(s.x+k*w*.4,s.y+w*.28);}g.stroke();}
+  g.save();if(!TL.bg){TL.bg=[];const seen=new Set(),isB=t=>TL.ter[t]===TBR;for(const t0 of TL.bridges){if(seen.has(t0))continue;const grp=[],q=[t0];seen.add(t0);while(q.length){const t=q.shift();grp.push(t);tlNb(t,m=>{if(isB(m)&&!seen.has(m)){seen.add(m);q.push(m);}});}
+    const W=TL.W,P=grp.map(t=>[t%W,Math.floor(t/W)]),ci=P.reduce((a,p)=>a+p[0],0)/P.length,cj=P.reduce((a,p)=>a+p[1],0)/P.length;
+    const isW=(a,b)=>{if(a<0||b<0||a>=W||b>=TL.H)return 0;const y=TL.ter[b*W+a];return y===TRV||y===TFO;};let hz=0,vt=0,d1=0,d2=0;for(const [i,j] of P){hz+=isW(i-1,j)+isW(i+1,j);vt+=isW(i,j-1)+isW(i,j+1);d1+=isW(i-1,j-1)+isW(i+1,j+1);d2+=isW(i+1,j-1)+isW(i-1,j+1);}
+    const ang=hz>vt&&hz>=Math.max(d1,d2)?Math.PI/2:vt>hz&&vt>=Math.max(d1,d2)?0:d1>=d2?-Math.PI/4:Math.PI/4;TL.bg.push({x:(ci+.5)*S,y:(cj+.5)*S,ang,n:grp.length});}}
+  for(const b of TL.bg){const s0=c2s(b.x,b.y);if(s0.x<-40||s0.x>VW+40||s0.y<-40||s0.y>VH+40)continue;const L=S*(.32+.1*Math.min(3,b.n))*z,w=S*.13*z;g.save();g.translate(s0.x,s0.y);g.rotate(b.ang);g.fillStyle='rgba(30,20,10,.3)';g.fillRect(-L+1.5,-w+2,L*2,w*2);g.fillStyle='#9a6e3e';g.fillRect(-L,-w,L*2,w*2);
+    g.strokeStyle='#4a3018';g.lineWidth=1;g.strokeRect(-L,-w,L*2,w*2);g.strokeStyle='rgba(60,36,16,.6)';g.beginPath();for(let k=-L+3*z;k<L;k+=3.5*z){g.moveTo(k,-w);g.lineTo(k,w);}g.stroke();
+    g.fillStyle='#5a3a1c';g.fillRect(-L,-w-1.2,L*2,1.2);g.fillRect(-L,w,L*2,1.2);g.restore();}
   for(const t of TL.fords){const s=vis(t);if(!s)continue;g.fillStyle='rgba(225,214,180,.9)';g.strokeStyle='rgba(70,60,40,.8)';g.lineWidth=1;for(let k=-2;k<=2;k++){g.beginPath();g.ellipse(s.x+k*S*.18*z,s.y+(k%2)*S*.08*z,S*.08*z+1,S*.05*z+1,0,0,TAU);g.fill();g.stroke();}
     if(z>.8){g.font=`${Math.round(10*sc)}px "Noto Serif SC",serif`;g.textAlign='center';g.fillStyle='rgba(40,50,60,.8)';g.fillText(Tz('渡','ford'),s.x,s.y-S*.3*z);}}
   for(const t of TL.passes){const s=vis(t);if(!s||z<.7)continue;g.strokeStyle='rgba(90,60,30,.7)';g.lineWidth=1.4;g.setLineDash([3,3]);g.beginPath();g.moveTo(s.x-S*.4*z,s.y);g.lineTo(s.x+S*.4*z,s.y);g.stroke();g.setLineDash([]);}
@@ -145,7 +157,7 @@ drawLinks=function(g){if(typeof mapLabelLayout==='function')mapLabelLayout(g);tr
 function tlTrail(g,pts,col,w,dash){g.lineCap='round';g.lineJoin='round';g.strokeStyle='rgba(20,10,5,.55)';g.lineWidth=w+3;g.setLineDash([]);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();
   g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.setLineDash([]);}
 function tlTurnMarks(g,a,P,sc){let spent=0,cur=tlArmyTile(a);for(let i=0;i<P.length;i++){spent+=tlStepCost(i?P[i-1]:cur,P[i]);const n=Math.floor(spent/TL.MP);if(n>=1&&Math.floor((spent-tlStepCost(i?P[i-1]:cur,P[i]))/TL.MP)<n){const s=c2s(tlXY(P[i]).x,tlXY(P[i]).y);g.fillStyle='rgba(30,18,8,.85)';g.beginPath();g.arc(s.x,s.y,7*sc,0,TAU);g.fill();g.fillStyle='#ffe7a0';g.font=`bold ${Math.round(9*sc)}px sans-serif`;g.textAlign='center';g.fillText(String(n),s.x,s.y+3*sc);}}}
-{const old=drawMarch;drawMarch=function(g){old.apply(this,arguments);if(!CG||!TL.ready||MODE!=='camp')return;const sc=iconScale();
+{const old=drawMarch;drawMarch=function(g){const RT=CG?CG.armies.map(a=>a.route):[];if(CG)for(const a of CG.armies)if(a.tp)a.route=null;try{old.apply(this,arguments);}finally{if(CG)CG.armies.forEach((a,i)=>{a.route=RT[i];});}if(!CG||!TL.ready||MODE!=='camp')return;const sc=iconScale();
   try{for(const a of CG.armies)if(a.tp&&a.tp.p&&a.tp.p.length){const P=a.tp.p,pts=[tlXY(tlArmyTile(a)),...P.map(tlXY)].map(p=>c2s(p.x,p.y));tlTrail(g,pts,'rgba(255,230,150,.8)',2.5*sc,[3*sc,6*sc]);tlTurnMarks(g,a,P,sc);}
     const as=rtsArmies(),hv=RTS.hov;if(!as.length||!hv||RTS.box||document.querySelector('#campUI .panel.modal'))return;if(campPick(hv.x,hv.y)||(typeof rtsShipPick==='function'&&rtsShipPick(hv.x,hv.y)))return;
     const w=s2c(hv.x,hv.y);if(w.x<0||w.y<0||w.x>=CMW||w.y>=CMH)return;const t=tlOf(w.x,w.y),T=tlTer(t);
@@ -169,7 +181,7 @@ function tlTileCard(t){const T=tlTer(t),w=rsEl('div','sw-card');w.dataset.tile=t
   w.appendChild(rsEl('div','sw-h',`▦ ${Ts(T.zh,T.en)}`));
   w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===Infinity?Ts('不可通行','impassable'):T.c}</b> · ${Ts('每季行程','A season\'s march')} ${TL.MP}<br>${sup==null?'':(sup?'✓ '+Ts('在补给范围内','Inside supply range'):'✕ '+Ts('补给不及','Out of supply range'))}`));
   return w;}
-{const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tile!=null&&TL.ready){const w=rsEl('div');w.appendChild(tlTileCard(CSEL.tile));return w;}return old.apply(this,arguments);};}
+{const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tile!=null&&TL.ready){const w=rsEl('div');w.appendChild(tlTileCard(CSEL.tile));return w;}const w=old.apply(this,arguments);try{const t=w.querySelector('.tip');if(t)t.innerHTML=t.innerHTML.replace('再点相邻地块进军','再点任一城邑或空地进军').replace('then a neighbouring territory to march','then any town or open ground to march');}catch(e){}return w;};}
 // migration: armies of an old save sit on their town's tile
 {const old=campRefresh;campRefresh=function(){const r=old.apply(this,arguments);try{if(CG&&tlEnsure())for(const a of CG.armies)tlArmyTile(a);}catch(e){console.error('tl',e);}return r;};}
 // hover over open ground repaints the cached layer only when the hovered tile changes
