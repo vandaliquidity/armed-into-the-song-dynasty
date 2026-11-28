@@ -109,8 +109,11 @@ function rtDrawBand(g,b,sc,threat){const s=rtBandScr(b);if(!mlVis(s,120))return;
   for(let i=0;i<n;i++){const ox=((i%3)-1)*12*sc,oy=Math.floor(i/3)*10*sc+(i%2)*4*sc;const spr=T.spr;if(!sprUnit(spr,s.x+ox,s.y+oy,9.5*sc,face,frontierWalkFrame(spr,ph+i*.13))){g.fillStyle=T.col;g.beginPath();g.arc(s.x+ox,s.y+oy,4*sc,0,TAU);g.fill();}}
   const L=rtTgName(b.tg);shipPill(g,`${Tz(T.zh2,T.en2)} ${b.men} · ${b.st==='back'?Tz('携掠而归','riding home'):Tz('→'+L[0],'→ '+L[1])}`,s.x,s.y-26*sc,Math.max(10,10.5*sc),b.st==='back'?'#ffb070':'#ff8a70');}
 function rtDraw(g){if(!CG||MODE!=='camp'||!CG.rt||!TL.ready)return;const S=CG.rt,sc=iconScale(),threat=rsLayer()==='threat';
-  if(threat){const f=rtFogCanvas();if(f){const a=c2s(0,0),b=c2s(TL.W*TL.S,TL.H*TL.S);g.save();g.imageSmoothingEnabled=true;g.drawImage(f,a.x,a.y,b.x-a.x,b.y-a.y);g.restore();}}
   for(const b of S.bands){if(b.st==='dead'||b.st==='home')continue;if(!rtSeen(b.t))continue;rtDrawBand(g,b,sc,threat);}}
+// the fog changes only when vision does: it is painted into the cached static layer (under the threat overlays)
+function rtDrawFog(g){if(!CG||MODE!=='camp'||!TL.ready||rsLayer()!=='threat')return;const f=rtFogCanvas();if(!f)return;const a=c2s(0,0),b=c2s(TL.W*TL.S,TL.H*TL.S);g.save();g.imageSmoothingEnabled=true;g.drawImage(f,a.x,a.y,b.x-a.x,b.y-a.y);g.restore();}
+{const old=rsDrawLayers;rsDrawLayers=function(g){try{rtDrawFog(g);}catch(e){console.error('rt fog',e);}return old.apply(this,arguments);};}
+if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(CG&&TL.ready&&rsLayer()==='threat'){rtVision();k+='|rv'+Math.floor(siH(RT.vsig)*1e5);}}catch(e){}return k;};}
 {const old=drawRaids;drawRaids=function(g){const r=old.apply(this,arguments);try{rtDraw(g);}catch(e){console.error('rt draw',e);}return r;};}
 // ---------------------------------------------------------------- picking a band, riding out after it
 {const old=campPick;campPick=function(sx,sy){const h=old.apply(this,arguments);if(h&&h.a)return h;try{const S=CG&&CG.rt;if(S&&TL.ready){const sc=iconScale();for(const b of S.bands){if(b.st==='dead'||b.st==='home'||!rtSeen(b.t))continue;const s=rtBandScr(b);if(Math.hypot(s.x-sx,s.y-sy)<20*sc)return {band:b.id};}}}catch(e){}return h;};}
