@@ -179,7 +179,7 @@ function tlMoveBtn(t,sx,sy){const old=$('cMoveGo');if(old)old.remove();const as=
 // tile card (open ground): terrain, movement cost, supply; supply-net.js adds the build buttons
 function tlTileCard(t){const T=tlTer(t),w=rsEl('div','sw-card');w.dataset.tile=t;const sup=typeof snTileSupplied==='function'?snTileSupplied(t):null;
   w.appendChild(rsEl('div','sw-h',`▦ ${Ts(T.zh,T.en)}`));
-  w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===Infinity?Ts('不可通行','impassable'):T.c}</b> · ${Ts('每季行程','A season\'s march')} ${TL.MP}<br>${sup==null?'':(sup?'✓ '+Ts('在补给范围内','Inside supply range'):'✕ '+Ts('补给不及','Out of supply range'))}`));
+  w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===Infinity?Ts('不可通行','impassable'):T.c}</b> · ${Ts('每月行程','A month\'s march')} ${TL.MP}<br>${sup==null?'':(sup?'✓ '+Ts('在补给范围内','Inside supply range'):'✕ '+Ts('补给不及','Out of supply range'))}`));
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tile!=null&&TL.ready){const w=rsEl('div');w.appendChild(tlTileCard(CSEL.tile));return w;}const w=old.apply(this,arguments);try{const t=w.querySelector('.tip');if(t)t.innerHTML=t.innerHTML.replace('再点相邻地块进军','再点任一城邑或空地进军').replace('then a neighbouring territory to march','then any town or open ground to march');}catch(e){}return w;};}
 // migration: armies of an old save sit on their town's tile
