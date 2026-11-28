@@ -4,7 +4,7 @@
 // a moving convoy, a herd, or a border village. A cut post breaks supply and trade beyond it until rebuilt. Bands are
 // seen only inside your vision (towns, posts, armies); a Song band that comes within 2 tiles of a raider's path that
 // month intercepts it and takes back the loot. The Threat layer shows the fog, raider vision and their paths.
-const RT={V:'t268',BM:30,REACH:80,INT:2,MAXB:8,vis:null,vsig:'',fog:null,fsig:'',legacy:0};
+const RT={V:'t268',ANIM:3.5,t0:null,BM:30,REACH:80,INT:2,MAXB:8,vis:null,vsig:'',fog:null,fsig:'',legacy:0};
 const RT_TR={xia:FR_TRIBE.xia,qiang:FR_TRIBE.qiang,
   bandit:{zh:'山贼',en:'Bandits',zh2:'山贼',en2:'bandits',col:'#6a4a2a',spr:'xia_foot',ch:'贼'},
   jin:{zh:'金',en:'Jin',zh2:'金骑',en2:'Jin horsemen',col:'#3a3a48',spr:'xia_iron',ch:'金'}};
@@ -83,7 +83,7 @@ function rtMonth(force){const S=rtState();if(!S||!tlEnsure())return;const mo=cam
     else if(done&&b.st==='back'){b.st='home';for(const h of (CG.lv?.herds||[]))if(h.with===b.id){h.with=null;h.own=b.tr==='bandit'?'xia':b.tr==='qiang'?'xia':b.tr;h.home=b.tr==='xia'||b.tr==='jin'?b.src:h.home;h.t=b.home;}}
     rtNotice(b,lines);}
   S.bands=S.bands.filter(b=>b.st!=='dead'&&b.st!=='home'||mo-b.born<1);
-  for(const l of lines)cgLog(l[0],l[1]);RT.vsig='';if(typeof MP!=='undefined')MP.ver++;}
+  for(const l of lines)cgLog(l[0],l[1]);RT.vsig='';RT.t0=typeof CTIME!=='undefined'?CTIME:null;if(typeof MP!=='undefined')MP.ver++;}
 {const old=beginBattlePhase;beginBattlePhase=function(){const go=CG&&CG.phase===2;const r=old.apply(this,arguments);try{if(go&&!RT.legacy)rtMonth();}catch(e){console.error('rt month',e);}return r;};}
 // robbed routes trade at 40% for two months
 {const old=tradeRoutes;tradeRoutes=function(){const out=old.apply(this,arguments);try{const S=CG&&CG.rt;if(S&&out)for(const r of out){const k=[r.a,r.b].sort().join('|');if((S.rob[k]||0)>campaignMonth())r.v=Math.round(r.v*.4);}}catch(e){}return out;};}
@@ -99,12 +99,14 @@ function rtSeen(t){const v=rtVision();return !!(v&&t!=null&&v[t]);}
 function rtFogCanvas(){const v=rtVision();if(!v)return null;if(RT.fog&&RT.fsig===RT.vsig)return RT.fog;const W=TL.W,H=TL.H,c=mkCanvas(W,H),g=c.getContext('2d'),im=g.createImageData(W,H);
   for(let i=0;i<W*H;i++){const o=i*4;im.data[o]=28;im.data[o+1]=30;im.data[o+2]=44;im.data[o+3]=v[i]?0:128;}g.putImageData(im,0,0);RT.fog=c;RT.fsig=RT.vsig;return c;}
 // ---------------------------------------------------------------- drawing
-function rtBandScr(b){const q=tlXY(b.t);return c2s(q.x,q.y);}
-function rtDrawBand(g,b,sc,threat){const s=rtBandScr(b);if(!mlVis(s,120))return;const T=RT_TR[b.tr],ph=CTIME*1.4,n=b.men>150?4:3;let face=0;const nx=b.path[0];if(nx!=null){const q=tlXY(nx),e=c2s(q.x,q.y);face=Math.atan2(e.y-s.y,e.x-s.x);}
+// after a month resolves the band is seen riding its month's trail for RT.ANIM seconds, then waits at its tile
+function rtBandScr(b){const T=b.trail;let q;if(T&&T.length>1&&RT.t0!=null&&typeof CTIME!=='undefined'){const k=Math.max(0,Math.min(1,(CTIME-RT.t0)/RT.ANIM)),f=k*(T.length-1),i=Math.min(T.length-2,Math.floor(f)),u=f-i,A=tlXY(T[i]),B2=tlXY(T[i+1]);q={x:A.x+(B2.x-A.x)*u,y:A.y+(B2.y-A.y)*u};}else q=tlXY(b.t);return c2s(q.x,q.y);}
+function rtDrawBand(g,b,sc,threat){const s=rtBandScr(b);if(!mlVis(s,120))return;const T=RT_TR[b.tr],ph=CTIME*1.4,n=b.men>150?4:3;let face=0;const T2=b.trail;if(T2&&T2.length>1&&RT.t0!=null&&CTIME-RT.t0<RT.ANIM){const k=(CTIME-RT.t0)/RT.ANIM,i=Math.min(T2.length-2,Math.floor(k*(T2.length-1))),A=tlXY(T2[i]),B2=tlXY(T2[i+1]);face=Math.atan2(B2.y-A.y,B2.x-A.x);}const nx=RT.t0!=null&&CTIME-RT.t0<RT.ANIM?null:b.path[0];if(nx!=null){const q=tlXY(nx),e=c2s(q.x,q.y);face=Math.atan2(e.y-s.y,e.x-s.x);}
   if(threat){g.save();g.strokeStyle='rgba(220,70,50,.55)';g.lineWidth=1.2*sc;g.setLineDash([2*sc,3*sc]);g.beginPath();g.arc(s.x,s.y,4.5*TL.S*CC.z,0,TAU);g.stroke();g.setLineDash([]);
     if(b.path.length){g.strokeStyle=b.st==='back'?'rgba(255,190,110,.85)':'rgba(240,80,60,.9)';g.lineWidth=2.4*sc;g.setLineDash([6*sc,4*sc]);g.beginPath();g.moveTo(s.x,s.y);const st=Math.max(1,Math.floor(b.path.length/60));for(let i=0;i<b.path.length;i+=st){const q=tlXY(b.path[i]),e=c2s(q.x,q.y);g.lineTo(e.x,e.y);}const q=tlXY(b.path[b.path.length-1]),e=c2s(q.x,q.y);g.lineTo(e.x,e.y);g.stroke();g.setLineDash([]);
       if(b.st==='out'){const pu=1+.25*Math.sin(CTIME*4);g.strokeStyle='rgba(255,60,40,.9)';g.lineWidth=2*sc;g.beginPath();g.arc(e.x,e.y,11*sc*pu,0,TAU);g.stroke();}}g.restore();}
-  for(let i=0;i<n;i++){const ox=((i%3)-1)*12*sc,oy=Math.floor(i/3)*10*sc+(i%2)*4*sc;const spr=T.spr;if(!sprUnit(spr,s.x+ox,s.y+oy,8*sc,face,frontierWalkFrame(spr,ph+i*.13))){g.fillStyle=T.col;g.beginPath();g.arc(s.x+ox,s.y+oy,4*sc,0,TAU);g.fill();}}
+  g.fillStyle=T.col;g.globalAlpha=.35;g.beginPath();g.ellipse(s.x,s.y+6*sc,22*sc,10*sc,0,0,TAU);g.fill();g.globalAlpha=1;
+  for(let i=0;i<n;i++){const ox=((i%3)-1)*12*sc,oy=Math.floor(i/3)*10*sc+(i%2)*4*sc;const spr=T.spr;if(!sprUnit(spr,s.x+ox,s.y+oy,9.5*sc,face,frontierWalkFrame(spr,ph+i*.13))){g.fillStyle=T.col;g.beginPath();g.arc(s.x+ox,s.y+oy,4*sc,0,TAU);g.fill();}}
   const L=rtTgName(b.tg);shipPill(g,`${Tz(T.zh2,T.en2)} ${b.men} · ${b.st==='back'?Tz('携掠而归','riding home'):Tz('→'+L[0],'→ '+L[1])}`,s.x,s.y-26*sc,Math.max(10,10.5*sc),b.st==='back'?'#ffb070':'#ff8a70');}
 function rtDraw(g){if(!CG||MODE!=='camp'||!CG.rt||!TL.ready)return;const S=CG.rt,sc=iconScale(),threat=rsLayer()==='threat';
   if(threat){const f=rtFogCanvas();if(f){const a=c2s(0,0),b=c2s(TL.W*TL.S,TL.H*TL.S);g.save();g.imageSmoothingEnabled=true;g.drawImage(f,a.x,a.y,b.x-a.x,b.y-a.y);g.restore();}}
@@ -119,4 +121,4 @@ function rtBandCard(b){const T=RT_TR[b.tr],L=rtTgName(b.tg),w=rsEl('div','sw-ban
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.band!=null&&CG&&CG.rt){const b=CG.rt.bands.find(x=>x.id===CSEL.band);if(b&&b.st!=='dead'){const w=rsEl('div');w.appendChild(rtBandCard(b));return w;}}return old.apply(this,arguments);};}
 // Threat-layer legend: fog and raider paths
 if(typeof ML_LEG!=='undefined'&&typeof ML_LEG.threat==='function'){const old=ML_LEG.threat;ML_LEG.threat=function(){return old.apply(this,arguments)+`<span><i style="background:rgba(28,30,44,.55)"></i>${Ts('迷雾：营站、城邑、部曲视野之外不见敌踪','fog: raiders unseen beyond your towns, posts and bands')}</span><span><i style="background:#f05038"></i>${Ts('贼骑去路','raider path')}</span>`;};}
-window.__rt={RT,RT_TR,rtState,rtSpawn,rtMonth,rtTargets,rtPick,rtVision,rtSeen,rtConvoys,rtIntercept,rtArrive,rtFogCanvas,rtBandCard,V:RT.V};
+window.__rt={RT,rtPlan,RT_TR,rtState,rtSpawn,rtMonth,rtTargets,rtPick,rtVision,rtSeen,rtConvoys,rtIntercept,rtArrive,rtFogCanvas,rtBandCard,V:RT.V};

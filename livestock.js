@@ -31,7 +31,7 @@ function lvMonth(force){const S=lvState();if(!S||!tlEnsure())return;const mo=cam
   S.gone=S.gone.filter(x=>{if(x.at>mo)return true;if(CG.T[x.home]?.own===x.own&&S.herds.length<LV.MAX+6)lvNew(x.own,x.home,mo);return false;});LV.ver++;}
 // drawing: a small flock of sprites per herd, each animal grazing or ambling on its own clock
 function lvFrame(kind,coat,face,pose){const row=LV.row[kind+coat]??0,dx=Math.cos(face),dy=Math.sin(face);let d,flip=false;if(Math.abs(dx)>Math.abs(dy)*.9){d=0;flip=dx<0;}else d=dy>0?1:2;return {sx:(d*2+pose)*LV.fw,sy:row*LV.fh,flip};}
-function lvDrawHerd(g,h,sc){const q=tlXY(h.t),s=c2s(q.x,q.y);if(!mlVis(s,60))return;const im=lvImg();if(!LV.ok)return;const n=Math.min(h.kind==='cow'?5:7,2+Math.round(h.n/(h.kind==='cow'?5:9))),k=sc*(h.kind==='cow'?.62:.58)*Math.min(1.25,Math.max(.7,CC.z*.8));
+function lvDrawHerd(g,h,sc){const q=tlXY(h.t),s=c2s(q.x,q.y);if(!mlVis(s,60))return;const im=lvImg();if(!LV.ok)return;const n=Math.min(h.kind==='cow'?5:7,2+Math.round(h.n/(h.kind==='cow'?5:9))),k=sc*(h.kind==='cow'?.5:.46)*Math.min(1.25,Math.max(.7,CC.z*.8));
   const pts=[];for(let i=0;i<n;i++){const a=siH('lva',h.id,i)*TAU,r=(6+siH('lvr',h.id,i)*14)*k,T=CTIME*.25+siH('lvp',h.id,i)*9,walk=(Math.floor(T)%3)===0,fr=T%1;
     const wob=walk?fr*8*k:0,face=a+1.3+(siH('lvf',h.id,i,Math.floor(T/3))-.5)*2.4;pts.push({x:s.x+Math.cos(a)*r*1.3+Math.cos(face)*wob,y:s.y+Math.sin(a)*r*.6+Math.sin(face)*wob*.5,face,pose:walk&&(Math.floor(fr*4)%2)?1:0});}
   pts.sort((a,b)=>a.y-b.y);for(const p of pts){const f=lvFrame(h.kind,h.coat,p.face,p.pose),w=LV.fw*k,hh=LV.fh*k;g.save();g.translate(p.x,p.y);if(f.flip)g.scale(-1,1);g.drawImage(im,f.sx,f.sy,LV.fw,LV.fh,-LV.ax*k,-LV.ay*k,w,hh);g.restore();}
