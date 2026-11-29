@@ -73,7 +73,7 @@ function tlReach(srcs,max,f,block){tlEnsure();const G=TL.g,ST=TL.stamp,gen=++TL.
 function tlTurns(cost){return Math.max(1,Math.ceil((cost-1e-6)/TL.MP));}
 // ---------------------------------------------------------------- armies on tiles
 function tlTownTile(id){tlEnsure();return TL.town[id];}
-function tlArmyTile(a){tlEnsure();if(a.tile==null||a._ls!==a.loc){a.tile=TL.town[a.loc];a._ls=a.loc;a.field=0;}return a.tile;}
+function tlArmyTile(a){tlEnsure();if(a.tile==null||a._ls!==a.loc){a.tile=TL.town[a.loc];a._ls=a.loc;a.field=0;}a.field=a.tile===TL.town[a.loc]?0:1;return a.tile;}
 function tlAnchor(t,prev){const p=tlXY(t);let best=null,bd=1e9;for(const c of CL.terr){const o=CG.T[c.id].own;if(o==='xia'||o==='jin')continue;const q=tPos(c.id),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<bd){bd=d;best=c.id;}}return best||prev||HOME;}
 function tlPlace(a,t){a.tile=t;const id=TL.tt.get(t);if(id&&CG.T[id].own!=='xia'&&CG.T[id].own!=='jin'){a.loc=id;a.field=0;}else{a.loc=tlAnchor(t,a.loc);a.field=1;}a._ls=a.loc;}
 function tlGoalTile(goal){return typeof goal==='string'?TL.town[goal]:goal;}
@@ -120,7 +120,10 @@ function tlMarch(){for(const a of CG.armies){if(a.tp&&typeof a.tp.g==='string'&&
     const B=tlBlocks(gt);if(P.some(t=>B.has(t)||!tlPass(t))){const np=tlPath(cur,gt,B);if(!np){cgLog('⚠',armyName(a)+' · '+Ts('道路断绝，停止行军','the way is blocked; the march halts'));a.tp=null;continue;}a.tp.p=np.slice();}
     const Q=a.tp.p;for(let i=0;i<Q.length;i++){const c=tlStepCost(i?Q[i-1]:cur,Q[i]);if(spent+c>TL.MP+1e-6)break;spent+=c;k=i;}
     const arrive=k===Q.length-1;
-    if(typeof g==='string'&&arrive){const enemy=tlEnemy(g)||CG.T[g].own==='free';
+    if(typeof g==='string'&&arrive){const enemy=tlBattleTown(g);
+      // Friendly arrival must finish the paid tile path. The anchor can already
+      // name this town while the banner is still outside its gate.
+      if(!enemy){tlPlace(a,gt);a.tp=null;a.dest=null;a.raid=0;continue;}
       if(Q.length>1)tlPlace(a,Q[Q.length-2]);
       if(enemy&&(tlEnemy(g))&&!tlAttackSupplied(a,g)){cgLog('⚠',armyName(a)+' · '+Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));a.tp=null;continue;}
       if(g===a.loc&&!a.field){a.tp=null;continue;}
@@ -130,7 +133,7 @@ function tlMarch(){for(const a of CG.armies){if(a.tp&&typeof a.tp.g==='string'&&
   for(const a of CG.armies)tlSync(a);}
 {const old=beginBattlePhase;beginBattlePhase=function(){try{if(CG&&CG.phase===2){tlEnsure();tlMarch();}}catch(e){console.error('tl march',e);}return old.apply(this,arguments);};}
 // the legacy one-hop route planner now plans over tiles
-rtsPath=function(a,to){if(!CT[to])return null;tlEnsure();if(to===a.loc&&!a.field)return [];const p=tlArmyPath(a,to);return p;};
+rtsPath=function(a,to){if(!CT[to])return null;tlEnsure();return tlArmyPath(a,to);};
 rtsEta=function(a,path){if(!path)return null;if(!path.length)return {turns:0,days:0,km:0};const km=Math.round(path.cost*TL.KM);return {turns:tlTurns(path.cost),days:Math.max(1,Math.round(km/20)),km};};
 rtsPts=function(a,path){const s=tlXY(tlArmyTile(a));return [s,...path.map(tlXY)].map(p=>c2s(p.x,p.y));};
 rtsTake=function(a){tlSync(a);};

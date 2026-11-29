@@ -176,7 +176,7 @@ CL.tut=[
   }
 };}
 {const old=selPanel;selPanel=function(){
-  const p=old();if(CG.phase===0&&p.children[1])p.children[1].innerHTML=T(
+  const p=old();if(!p.querySelector('.village-menu')&&CG.phase===0&&p.children[1])p.children[1].innerHTML=T(
     '筹划：营建、训练、买卖、调兵可同时进行。军令执行后交战；每回合一月，季末结算一次。',
     'Plan buildings, recruitment, trade and movement together. Resolve orders starts battles. End month advances time; the third month settles the season.');
   return p;

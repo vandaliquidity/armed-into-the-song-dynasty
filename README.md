@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.93 — Homeward March
+
+Selecting a settlement opens a compact menu: Enter village, Production and Garrisoned military. Production uses the existing management screen for the selected owned settlement; other known settlements expose local stocks. Garrison details open on request and list local companies and banners physically at that town. The map selection no longer repeats store inventories, political panels, trade notes or management links. Resource nodes retain their own controls.
+
+Friendly marches finish on the actual destination tile, including returns to Qinghe when the banner's nearest-town reference already says Qinghe. Older mismatched field flags are reconciled with the real tile. Orders keep their monthly movement budget and survive save/load; arrival preserves soldiers, wounded and banner identity. Checks include `return-march.cjs`, `map-tiles.cjs`, `frontier-fairness.cjs`, `banner-continuity.cjs`, `top-commands.cjs` and desktop/phone village-menu clicks.
+
 ### v0.92 — Woodland of Qinghe
 
 Three woodland tracts sit within Qinghe's opening patrol area. The former fourteen-tile forest exclusion around Qinghe is reduced to its immediate precinct, and other settlements keep a smaller clearing, restoring continuous woodland belts. The existing starting timber camp now has trees to cut at its normal 20 timber per month, with more productive camps nearby for paid expansion and cart collection.

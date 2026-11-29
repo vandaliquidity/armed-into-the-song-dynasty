@@ -193,3 +193,25 @@ function resourceSiteHelp(id,refresh){
     `Output enters ${treasury?'the realm treasury':CT[n.terr].en+' stores'} once per season (every three months), not immediately on clicking the site.`);
   p.appendChild(help);return p;
 };}
+
+// A settlement selection has three destinations. Detailed management lives in
+// the existing production screen; troops are shown only when requested.
+function villageStationedBanners(id){return (CG.armies||[]).filter(a=>typeof tlArmyTile==='function'?tlArmyTile(a)===TL.town[id]:a.loc===id&&!a.field);}
+function villageSelectionMenu(id){
+ const s=CG.T[id],d=CT[id],own=owned(id),known=own||s.own==='song'||SEEN.has(id),w=document.createElement('section');w.className='village-menu';w.dataset.village=id;
+ const h=document.createElement('h3');h.textContent=tName(id);w.appendChild(h);const faction=document.createElement('div');faction.className='village-owner';faction.textContent=Tz(CL.fac[s.own].zh,CL.fac[s.own].en);if(!own)w.appendChild(faction);
+ const nav=document.createElement('div');nav.className='village-actions';w.appendChild(nav);const body=document.createElement('div');body.className='village-selection-body';body.id='villageSelectionBody';body.setAttribute('role','region');body.hidden=true;w.appendChild(body);
+ function action(zh,en,key,fn,enabled=true){const b=document.createElement('button');b.type='button';b.className='btn';b.id=key;b.textContent=Tz(zh,en);b.disabled=!enabled;b.onclick=()=>{if(!b.disabled){sfx('ui');fn(b);}};nav.appendChild(b);return b;}
+ action('进入村庄','Enter village','cVillageEnter',()=>showCVil(id),own);
+ const production=action('生产','Production','cSetBtn',b=>{if(own){dynastyUI(id,'production');return;}if(!openBody(b,'production'))return;const stock=typeof npcStores==='function'?npcStores(id):s.stock||s.st||{};for(const [k,n]of Object.entries(stock)){if(!(n>0))continue;const label=(typeof RES_N!=='undefined'&&RES_N[k])||RAWN[k]||EQN[k];if(!label)continue;const row=document.createElement('div');row.className='village-stock-row';row.textContent=Tz(label[0],label[1])+' · '+Math.floor(n);body.appendChild(row);}if(!body.childElementCount)body.textContent=Tz('无库存','No local stocks');},known);
+ production.dataset.villageProduction=id;if(own)production.setAttribute('aria-haspopup','dialog');else {production.setAttribute('aria-expanded','false');production.setAttribute('aria-controls',body.id);}
+ function openBody(b,key){const again=body.dataset.view===key&&!body.hidden;body.replaceChildren();body.dataset.view=key;body.hidden=again;body.setAttribute('aria-label',b.textContent);for(const x of nav.children)if(x.hasAttribute('aria-controls'))x.setAttribute('aria-expanded',String(x===b&&!again));return !again;}
+ const military=action('驻军','Garrisoned military','cVillageMilitary',b=>{if(!openBody(b,'military'))return;
+  const us=own?unitsAt(id).filter(u=>u.men>0||u.wnd>0):[],banners=villageStationedBanners(id),count=own?menOf(us):s.own==='song'?s.songGarrison?.men||0:s.str||0;
+  const line=document.createElement('div');line.className='village-garrison-count';line.textContent=Math.round(count)+' '+Tz('驻军','garrisoned soldiers');body.appendChild(line);
+  for(const u of us)body.appendChild(unitCard(u,null,1));
+  for(const a of banners){const row=document.createElement('div');row.className='village-banner';row.dataset.stationedBanner=a.id;const name=document.createElement('button');name.type='button';name.className='btn';name.textContent=armyName(a)+' · '+armyN(a);name.onclick=()=>{CSELM.clear();CSEL={a:a.id};campUI();};row.appendChild(name);body.appendChild(row);}
+ },known);military.setAttribute('aria-expanded','false');military.setAttribute('aria-controls',body.id);
+ if(!own)nav.firstElementChild.title=Tz('占领后可进入村庄','Enter after taking control');
+ return w;
+}
