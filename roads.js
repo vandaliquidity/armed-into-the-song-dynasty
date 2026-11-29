@@ -10,6 +10,7 @@ const RD={V:'t285',MUL:[0,2,3,4],WORK:4,UP:10,mode:0,path:[],drag:0,hover:-1,mas
     steppe:{silver:8,timber:6,stone:2,work:1},
     desert:{silver:12,timber:8,stone:4,work:1},
     hill:{silver:14,timber:8,stone:8,work:2},
+    forest:{silver:12,timber:12,stone:4,work:2},
     pass:{silver:16,timber:8,stone:10,work:2},
     ford:{silver:16,timber:6,stone:10,work:2},
     bridge:{silver:16,timber:8,stone:12,work:2},

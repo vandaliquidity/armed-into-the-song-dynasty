@@ -4,7 +4,7 @@
 // run. The land around it instead carries resource nodes on map tiles, placed by terrain and drawn with the same painted
 // art and scale as the old village nodes (the small diamond resource icons are gone):
 //  - mountain flanks: tea gardens, iron mines and coal workings (and some quarries);
-//  - hills: timber camps and quarries; plains/steppe: grain fields and a few pastures (horse runs, sheepfolds - sparse);
+//  - hills and woodland: timber camps stand on forest edges and cut a finite stock (dense → sparse → stumps → plains); plains/steppe: grain fields and a few pastures (horse runs, sheepfolds - sparse); remote mountain flanks may hide a gold mine;
 //  - desert edges: salt pans.
 // Holding land: a node is worked once you raise a work camp on it (outpost -> stockade -> fort), which needs a military
 // presence close by: Qinghe, a held fort, a supply post or camp, or a band in the field. Control does not decay - a held
@@ -15,13 +15,15 @@
 // Old saves: unoccupied villages are removed; any you held become a held node at the same tile (with a stockade if it was
 // built up), their stores and half their people move to Qinghe, a small building refund is paid, garrisons withdraw to
 // Qinghe and field bands keep their tiles.
-const TN={V:'t274',ver:0,psig:'',pres:null,gone:new Set(),ready:false,LV:[['无主','Unworked'],['工棚','Work camp'],['栅寨','Stockade'],['堡垒','Fort']],
+const TN={V:'t286',ver:0,psig:'',pres:null,gone:new Set(),ready:false,LV:[['无主','Unworked'],['工棚','Work camp'],['栅寨','Stockade'],['堡垒','Fort']],
   COST:[null,{silver:40,timber:40},{silver:80,timber:100,stone:30},{silver:150,timber:140,stone:90,ore:30}],MULT:[0,1,1.3,1.6],CAP:[0,120,200,320],GUARD:[0,20,70,160],
   UP:[0,.5,1,2],UPK:.12,CELL:7,FILL:.6};
 const TN_K={
   tea:{zh:'茶园',en:'Tea gardens',y:{tea:10}},iron:{zh:'铁矿',en:'Iron mine',y:{ore:14}},coal:{zh:'石炭窑',en:'Coal workings',y:{coal:14}},
   stone:{zh:'采石场',en:'Quarry',y:{stone:16}},timber:{zh:'林场',en:'Timber camp',y:{timber:20}},grain:{zh:'屯田',en:'Grain fields',y:{grain:24}},
-  salt:{zh:'盐池',en:'Salt pans',y:{salt:10}},horse:{zh:'马场',en:'Horse run',y:{horse:3,hide:3}},sheep:{zh:'羊圈',en:'Sheepfold',y:{hide:6,grain:8}}};
+  salt:{zh:'盐池',en:'Salt pans',y:{salt:10}},horse:{zh:'马场',en:'Horse run',y:{horse:3,hide:3}},sheep:{zh:'羊圈',en:'Sheepfold',y:{hide:6,grain:8}},
+  gold:{zh:'金矿',en:'Gold mine',y:{gold:6}}};
+TN.GOLDCOST=[null,{silver:200,timber:80,stone:50},{silver:240,timber:140,stone:90},{silver:320,timber:180,stone:140,ore:40}];
 function tnGoodName(k){const n=(typeof RAWN!=='undefined'&&RAWN[k])||(typeof RES_N!=='undefined'&&RES_N[k])||[k,k];return [n[0],n[1]];}
 function tnYieldTxt(y){return Object.entries(y).map(([k,v])=>`${v} ${Ts(...tnGoodName(k))}`).join(' · ');}
 // ------------------------------------------------------------------ the unoccupied villages leave the map (data level)
@@ -49,7 +51,8 @@ function tnLand(t){const r=TL.ter[t];return tlPass(t)&&r!==TBR&&r!==TFO&&r!==TRV
 function tnFree(t,nodes){return tnLand(t)&&!TL.tt.has(t)&&!nodes.some(n=>tlDt(n.t,t)<3);}
 function tnSpot(t,nodes){if(tnFree(t,nodes))return t;let best=null,bd=99;tnNear(t,4,q=>{if(tnFree(q,nodes)){const d=tlDt(q,t);if(d<bd){bd=d;best=q;}}});return best;}
 function tnKindOfTown(id){const tr=CT[id]?.trait;return tr==='iron'?'iron':tr==='horse'?'horse':tr==='salt'?'salt':tr==='farm'?'grain':tr==='trade'?(siH('tnk',id)<.5?'tea':'timber'):'timber';}
-function tnKindOfNode(k){return TN_K[k]?k:{fish:'grain',copper:'iron',nitre:'salt',hide:'sheep',gold:'stone',silk:'grain',clay:'stone',hemp:'grain',herbs:'tea',sulphur:'coal'}[k]||'grain';}
+function tnKindOfNode(k){return TN_K[k]?k:{fish:'grain',copper:'iron',nitre:'salt',hide:'sheep',gold:'gold',silk:'grain',clay:'stone',hemp:'grain',herbs:'tea',sulphur:'coal'}[k]||'grain';}
+function tnCost(n,lv){lv=lv==null?n.lv+1:lv;return (n&&n.k==='gold'&&TN.GOLDCOST[lv])?TN.GOLDCOST[lv]:TN.COST[lv];}
 function tnInit(S){S.gen=1;const N=S.nodes,add=(t,k,src,extra)=>{const q=tnSpot(t,N);if(q==null)return null;const n={id:'tn'+q,t:q,k,lv:0,st:{},src,...extra};N.push(n);return n;};
   // 1. the villages' own resource sites and the removed villages' land become nodes where they stood
   for(const n of NODES){if(n.terr!==HOME&&!TN.gone.has(n.terr))continue;n._tn=1;add(tnTileOf(n.lon,n.lat),tnKindOfNode(n.k),'site',{zh:n.zh,en:n.en,lv:n.terr===HOME?1:0});}
@@ -57,14 +60,18 @@ function tnInit(S){S.gen=1;const N=S.nodes,add=(t,k,src,extra)=>{const q=tnSpot(
   // 2. the land. Highlands first (every mountain flank and hill tract gets worked ground), then a sparse lowland grid.
   const W=TL.W,H=TL.H,mt=new Uint8Array(W*H),rv=new Uint8Array(W*H);for(let t=0;t<W*H;t++){const r=TL.ter[t];if(r!==TMT&&r!==TRV)continue;tnNear(t,2,q=>{if(r===TMT)mt[q]++;else rv[q]++;});}
   const towns=Object.keys(TL.town).map(id=>TL.town[id]).filter(t=>t!=null),ok=(t,d)=>tnLand(t)&&!TL.tt.has(t)&&!towns.some(q=>tlDt(q,t)<3)&&!N.some(n=>tlDt(n.t,t)<d);
+  // timber camps sit on the edge of forest regions; two remote gold mountains stand far from Qinghe
+  if(typeof TFS!=='undefined'){const edges=[];for(let t=0;t<W*H;t++){if(TL.ter[t]!==TFS)continue;let edge=0;tnNear(t,1,q=>{if(q!==t&&tlPass(q)&&TL.ter[q]!==TFS&&TL.ter[q]!==TMT&&TL.ter[q]!==TRV)edge=1;});if(edge)edges.push(t);}
+    edges.sort((a,b)=>siH('fse',a)-siH('fse',b));for(const t of edges){if(!ok(t,5))continue;add(t,'timber','land');}}
+  for(const s of[{lon:105.70,lat:36.88,zh:'贺兰南麓金矿',en:'Helan south gold mountain'},{lon:103.40,lat:37.05,zh:'河西金岭',en:'Hexi gold ridge'}]){let t=tnTileOf(s.lon,s.lat);const q=tnSpot(t,N);if(q==null)continue;add(q,'gold','goldmtn',{zh:s.zh,en:s.en});}
   const hiC=[];for(let t=0;t<W*H;t++){const r=TL.ter[t];if((mt[t]&&r!==TMT&&r!==TRV)||r===THI||r===TPA)hiC.push(t);}hiC.sort((x,y)=>siH('tnh',x)-siH('tnh',y));
-  for(const t of hiC){if(!ok(t,5))continue;const h=siH('tnkind',t);let k;if(mt[t]>=2||TL.ter[t]===TPA)k=h<.34?'tea':h<.64?'iron':h<.9?'coal':'stone';else k=h<.22?'tea':h<.38?'coal':h<.7?'timber':'stone';add(t,k,'land');}
+  for(const t of hiC){if(typeof TFS!=='undefined'&&TL.ter[t]===TFS)continue;if(!ok(t,5))continue;const h=siH('tnkind',t);let k;if(mt[t]>=2||TL.ter[t]===TPA)k=h<.34?'tea':h<.64?'iron':h<.9?'coal':'stone';else k=h<.28?'tea':h<.58?'coal':'stone';add(t,k,'land');}
   let past=N.filter(n=>n.k==='horse'||n.k==='sheep').length;const C=11;
   for(let cy=0;cy<H;cy+=C)for(let cx=0;cx<W;cx+=C){if(siH('tnc',cx,cy)>.5)continue;let best=null;
     for(let k=0;k<8&&best==null;k++){const x=cx+Math.floor(siH('tnx',cx,cy,k)*C),y=cy+Math.floor(siH('tny',cx,cy,k)*C);if(x>=W||y>=H)continue;const t=y*W+x;if(ok(t,5))best=t;}
     if(best==null)continue;const r=TL.ter[best],h=siH('tnkind',best);let k;
     if(r===TDE)k=h<.75?'salt':'stone';
-    else{const lim=past<(N.length+1)*.12;k=r===TST?(h<.32?'grain':h<.55?'timber':(h<.85&&lim)?(siH('tnp',best)<.55?'horse':'sheep'):'grain'):(rv[best]&&h<.6?'grain':h<.5?'grain':h<.82?'timber':(lim&&h<.92)?(siH('tnp',best)<.5?'horse':'sheep'):'grain');}
+    else{const lim=past<(N.length+1)*.12;k=r===TST?(h<.45?'grain':(h<.85&&lim)?(siH('tnp',best)<.55?'horse':'sheep'):'grain'):(rv[best]&&h<.6?'grain':h<.72?'grain':(lim&&h<.92)?(siH('tnp',best)<.5?'horse':'sheep'):'grain');}
     if(k==='horse'||k==='sheep')past++;add(best,k,'land');}
   tnMigrate(S);tnBump();}
 // ------------------------------------------------------------------ old saves: held empty villages become held nodes
@@ -98,28 +105,28 @@ function tnEnemyDist(t){let d=999;for(const id in CG.T){const o=CG.T[id].own;if(
 // ------------------------------------------------------------------ actions
 function tnCanWork(n,lv){lv=lv||n.lv+1;if(lv>3)return ['已是堡垒','already a fort'];if(n.lv===0&&!tnPresent(n))return ['附近须有清河的兵力：清河、己方城寨、补给站/营寨或部曲','needs a Qinghe presence nearby: Qinghe, a held fort, a supply post/camp or a band'];
   if(!canAfford(TN.COST[lv]))return ['物资不足','not enough supplies'];return null;}
-function tnWork(id){const n=tnNode(id);if(!n||tnCanWork(n))return false;pay(TN.COST[n.lv+1]);n.lv++;n.mo=campaignMonth();if(n.lv===1)CG.tn.stats.held++;const K=TN_K[n.k];
+function tnWork(id){const n=tnNode(id);if(!n||tnCanWork(n))return false;pay(tnCost(n));n.lv++;n.mo=campaignMonth();if(n.lv===1)CG.tn.stats.held++;const K=TN_K[n.k];
   cgLog('⛏',Ts(`${n.zh||K.zh}：${TN.LV[n.lv][0]}落成`,`${n.en||K.en}: ${TN.LV[n.lv][1].toLowerCase()} raised`));tnBump();saveGame();return true;}
 function tnAbandon(id){const n=tnNode(id);if(!n||!n.lv)return false;n.lv=0;n.st={};cgLog('✕',Ts(`放弃${n.zh||TN_K[n.k].zh}`,`Abandoned ${n.en||TN_K[n.k].en}`));tnBump();return true;}
-function tnYield(n){if(!n.lv)return {};const m=TN.MULT[n.lv],o={};for(const [k,v]of Object.entries(TN_K[n.k].y))o[k]=Math.max(1,Math.round(v*m));return o;}
+function tnYield(n){if(!n.lv)return {};const m=TN.MULT[n.lv],o={};for(const [k,v]of Object.entries(TN_K[n.k].y))o[k]=Math.max(1,Math.round(v*m));if(n.k==='timber'&&typeof fsTimberMult==='function'){const u=fsTimberMult(n.t);if(u<=0)return {};o.timber=Math.max(1,Math.round(o.timber*u));}return o;}
 function tnStock(n){return Object.values(n.st||{}).reduce((a,v)=>a+v,0);}
 function tnUpkeepEach(lv,held){return Math.round((TN.UP[lv]||0)*(1+TN.UPK*Math.max(0,held-1))*10)/10;}
 function tnUpkeep(){const H=tnHeld();let s=0;for(const n of H)s+=tnUpkeepEach(n.lv,H.length);return Math.round(s);}
 // monthly: output piles up at each held node; upkeep is paid; nothing slips away on its own
 function tnMonth(force,ext){const S=tnState();if(!S||!S.gen)return;const mo=campaignMonth();if(!force&&S.mo===mo)return;S.mo=mo;const lines=ext||[];let made=0,waste=0;
-  for(const n of S.nodes){if(!n.lv)continue;const y=tnYield(n),cap=TN.CAP[n.lv];for(const [k,v]of Object.entries(y)){const room=Math.max(0,cap-tnStock(n));const a=Math.min(v,room);n.st[k]=(n.st[k]||0)+a;made+=a;waste+=v-a;}}
+  for(const n of S.nodes){if(!n.lv)continue;const y=tnYield(n),cap=TN.CAP[n.lv];if(n.k==='timber'&&typeof fsHarvest==='function')fsHarvest(n.t,Object.values(y).reduce((a,v)=>a+v,0));for(const [k,v]of Object.entries(y)){const room=Math.max(0,cap-tnStock(n));const a=Math.min(v,room);n.st[k]=(n.st[k]||0)+a;made+=a;waste+=v-a;}}if(typeof fsMonth==='function')fsMonth(true);
   const up=tnUpkeep();if(up){const have=CAMP.res.silver||0;CAMP.res.silver=Math.max(0,have-up);S.lastUp=up;if(have<up){S.short=(S.short||0)+1;lines.push(['⚠',Ts(`资源点用度不足（需银${up}）`,`Not enough silver for the resource nodes' upkeep (${up})`)]);}else S.short=0;}
   S.made=made;S.waste=waste;if(typeof carMonth==='function')carMonth(lines);tnBump();if(!ext)for(const l of lines)cgLog(l[0],l[1]);}
 {const old=beginBattlePhase;beginBattlePhase=function(){const go=CG&&CG.phase===2;const r=old.apply(this,arguments);try{if(go)tnMonth();}catch(e){console.error('tn month',e);}return r;};}
 // ------------------------------------------------------------------ raiders take exposed nodes
 if(typeof rtTargets==='function'){const old=rtTargets;rtTargets=function(b){const out=old.apply(this,arguments);try{const S=CG.tn;if(!S)return out;const R=new Map();tlReach([b.home],RT.REACH,(t,c)=>{if(!R.has(t))R.set(t,c);},new Set());const k=RT_K[b.tr]||1;
-  for(const n of S.nodes){if(!n.lv)continue;const c=R.get(n.t);if(c==null)continue;const val=30+tnStock(n)*.4+n.lv*10,def=tnGuard(n);if(def>=b.men*k*1.6)continue;out.push({kind:'node',id:n.id,t:n.t,val,def,c,s:val*b.men*k/(def+20)/(1+c/30)});}
+  for(const n of S.nodes){if(!n.lv)continue;const c=R.get(n.t);if(c==null)continue;const val=30+tnStock(n)*.4+n.lv*10+(n.k==='gold'?90:0),def=tnGuard(n);if(def>=b.men*k*1.6)continue;out.push({kind:'node',id:n.id,t:n.t,val,def,c,s:val*b.men*k/(def+20)/(1+c/30)});}
   out.sort((a,b2)=>b2.s-a.s||String(a.id).localeCompare(String(b2.id)));}catch(e){console.error('tn targets',e);}return out;};}
 if(typeof rtTgName==='function'){const old=rtTgName;rtTgName=function(tg){if(tg&&tg.kind==='node'){const n=tnNode(tg.id);const K=n&&TN_K[n.k];return K?[n.zh||K.zh,`your ${(n.en||K.en).toLowerCase()}`]:['资源点','a resource node'];}return old.apply(this,arguments);};}
 if(typeof rtArrive==='function'){const old=rtArrive;rtArrive=function(b,lines){const tg=b.tg;if(!tg||tg.kind!=='node')return old.apply(this,arguments);
   const n=tnNode(tg.id),T=RT_TR[b.tr],L=rtTgName(tg);b.loot=b.loot||{grain:0,silver:0};if(!n||!n.lv){b.st='back';return;}
   const D=tnGuard(n)*(.85+.3*siH('tna',b.id,campaignMonth())),R=b.men*(RT_K[b.tr]||1)*(.85+.3*siH('tnr',b.id,campaignMonth()));
-  if(R>D){const st=tnStock(n);b.loot.grain+=Math.round((n.st.grain||0)+st*.2);b.loot.silver+=10+Math.round(st*.1);if(n.st.horse)b.loot.horse=(b.loot.horse||0)+n.st.horse;
+  if(R>D){const st=tnStock(n);b.loot.grain+=Math.round((n.st.grain||0)+st*.2);b.loot.silver+=10+Math.round(st*.1)+Math.round((n.st.gold||0)*10);if(n.st.horse)b.loot.horse=(b.loot.horse||0)+n.st.horse;
     n.lv=0;n.st={};n.lost={by:b.tr,mo:campaignMonth()};CG.tn.stats.lost++;tnBump();lines.push(['🔥',Ts(`${T.zh2}${b.men}人夺占${L[0]}，工棚被焚，存货尽失`,`${b.men} ${T.en2} seized ${L[1]}: the camp is burnt and its stock carried off`)]);}
   else{b.men=Math.round(b.men*.6);lines.push(['🛡',Ts(`${L[0]}守住，${T.zh2}退走`,`${L[1]} held; the ${T.en2} fell back`)]);}
   b.st='back';};}
@@ -149,24 +156,33 @@ function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;c
     p+=`${Ts('守备','Guard')} <b>${guard}</b> · ${Ts('每月用度','monthly upkeep')} ${tnUpkeepEach(n.lv,held)} ${Ts('银','silver')}`;}
   else p+=pres?'✓ '+Ts('清河兵力在侧，可建工棚','Qinghe has a presence here: a work camp can be raised'):'✕ '+Ts('附近无清河兵力：先设补给站、营寨或派部曲','no Qinghe presence nearby: build a post or camp, or send a band');
   if(n.lost&&!n.lv)p+=`<br><span class="tip">${Ts('曾被敌骑夺占','taken by raiders')} (${n.lost.mo})</span>`;
+  if(n.k==='timber'&&typeof fsNote==='function'){const note=fsNote(n.t)||(typeof fsNearbyWood==='function'?Ts('邻林余材 ','wood in neighbouring stands ')+fsNearbyWood(n.t):'');if(note)p+=`<br>${note}`;}
   w.appendChild(rsEl('div','sw-p',p));const row=rsEl('div','sw-row');row.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:6px';
-  if(n.lv<3){const c=TN.COST[n.lv+1],why=tnCanWork(n),b=btn(n.lv?`升为${TN.LV[n.lv+1][0]}`:'建工棚',n.lv?`Raise to ${TN.LV[n.lv+1][1].toLowerCase()}`:'Raise a work camp',()=>{if(tnWork(n.id))campUI();});b.id='tnWork';b.style.cssText='display:block;text-align:left';
+  if(n.lv<3){const c=tnCost(n),why=tnCanWork(n),b=btn(n.lv?`升为${TN.LV[n.lv+1][0]}`:'建工棚',n.lv?`Raise to ${TN.LV[n.lv+1][1].toLowerCase()}`:'Raise a work camp',()=>{if(tnWork(n.id))campUI();});b.id='tnWork';b.style.cssText='display:block;text-align:left';
     b.insertAdjacentHTML('beforeend',`<br><small>${snCostTxt(c)} · ${Ts('每月用度','upkeep')} ${tnUpkeepEach(n.lv+1,held+(n.lv?0:1))}${why?` · ✕ ${Ts(why[0],why[1])}`:''}</small>`);if(why)b.classList.add('dis');row.appendChild(b);}
   if(n.lv){const d=btn('放弃','Abandon',()=>{tnAbandon(n.id);campUI();});d.id='tnAbandon';d.style.cssText='display:block;text-align:left';row.appendChild(d);}
   w.appendChild(row);return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tn&&CG&&CG.tn){const n=tnNode(CSEL.tn);if(n){const w=rsEl('div');w.appendChild(tnCard(n));return w;}}return old.apply(this,arguments);};}
-if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const n=CG&&CG.tn&&CG.tn.nodes.find(x=>x.t===t);if(n)return tnCard(n);return old.apply(this,arguments);};}
+function tnCanCultivate(t){if(!(typeof techOn==='function'&&techOn('kuntian')))return ['需先研究垦田','needs Field Cultivation research'];
+  if(!TL.ready||t==null)return ['无此地','no such tile'];const ty=TL.ter[t];if(ty!==TPL&&ty!==TST)return ['只可在平原或草原开垦','only plains or steppe can be cultivated'];
+  if(TL.tt.has(t))return ['此处已有城邑','a settlement stands here'];const S=tnState();if(S&&S.nodes.some(n=>n.t===t||tlDt(n.t,t)<3))return ['附近已有资源点','a resource node is too close'];
+  if(!tnPresent({t}))return ['附近须有清河的兵力：清河、己方城寨、补给站/营寨或部曲','needs a Qinghe presence nearby: Qinghe, a held fort, a supply post/camp or a band'];return null;}
+function tnCultivate(t){const why=tnCanCultivate(t);if(why)return null;const S=tnState();if(!S)return null;pay(TN.COST[1]);const n={id:'tn'+t,t,k:'grain',lv:1,st:{},src:'cultivated',mo:campaignMonth()};S.nodes.push(n);S.stats.held=(S.stats.held||0)+1;tnBump();cgLog('🌾',Ts('新垦屯田成','A new grain field has been cultivated'));return n;}
+if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const n=CG&&CG.tn&&CG.tn.nodes.find(x=>x.t===t);if(n)return tnCard(n);const w=old.apply(this,arguments);
+  try{if(typeof techOn==='function'&&techOn('kuntian')&&(TL.ter[t]===TPL||TL.ter[t]===TST)&&!TL.tt.has(t)){const why=tnCanCultivate(t),c=TN.COST[1],row=rsEl('div','sw-row');row.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:6px';
+    const b=btn('开垦屯田','Cultivate a grain field',()=>{if(tnCultivate(t))campUI();});b.id='tnCultivate';b.style.cssText='display:block;text-align:left';
+    b.insertAdjacentHTML('beforeend',`<br><small>${typeof snCostTxt==='function'?snCostTxt(c):''}${why?` · ✕ ${Ts(why[0],why[1])}`:''}</small>`);if(why)b.classList.add('dis');row.appendChild(b);w.appendChild(row);}}catch(e){}return w;};}
 // supply posts cannot be raised on a node's own tile
 if(typeof snCanBuild==='function'){const old=snCanBuild;snCanBuild=function(k,t){if(CG&&CG.tn&&CG.tn.nodes.some(n=>n.t===t))return {ok:false,why:['此处为资源点','a resource node stands here']};return old.apply(this,arguments);};}
 if(typeof window!=='undefined'&&window.__sn)window.__sn.snCanBuild=snCanBuild;
-window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,V:TN.V};
+window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,tnCost,tnCanCultivate,tnCultivate,V:TN.V};
 // the settlement panel's "resource sites" box now lists the tile nodes around the settlement
 resourceSiteHelp=function(id,refresh){const box=document.createElement('div');box.className='wk';box.id='cResourceSites';const S=tnState(),c=TL.ready?TL.town[id]:null,R=id===HOME?7:5;
   box.innerHTML=`<b style="color:#e8ce98">${T('周边资源点','Resource nodes nearby')}</b><p class="tip">${T('资源点在地图格上：附近有清河兵力即可建工棚；产出存在资源点，靠马车运回清河。','Nodes stand on map tiles: raise a work camp where Qinghe has a presence; output waits at the node until a horse carriage brings it to Qinghe.')}</p>`;
   const list=S&&c!=null?S.nodes.filter(n=>tlDt(n.t,c)<=R).sort((a,b)=>b.lv-a.lv||tlDt(a.t,c)-tlDt(b.t,c)):[];
   for(const n of list){const K=TN_K[n.k],row=document.createElement('div');row.className='wk';row.dataset.tnrow=n.id;
     row.innerHTML=`<div><b>${T(n.zh&&n.src!=='land'?n.zh:K.zh,n.zh&&n.src!=='land'?n.en:K.en)}</b> · ${T(...TN.LV[n.lv])}</div><div class="tip">${tnYieldTxt(n.lv?tnYield(n):K.y)} ${Tz('/月','/ month')}${n.lv?` · ${Tz('存','held')} ${tnStock(n)}`:''}</div>`;
-    if(n.lv<3){const why=tnCanWork(n),c2=TN.COST[n.lv+1];const b=sbtn(n.lv?`升级：${snCostTxt(c2)}`:`建工棚：${snCostTxt(c2)}`,n.lv?`Upgrade: ${snCostTxt(c2)}`:`Work camp: ${snCostTxt(c2)}`,()=>{if(tnWork(n.id))refresh();},!why);b.dataset.tn=n.id;row.appendChild(b);}
+    if(n.lv<3){const why=tnCanWork(n),c2=tnCost(n);const b=sbtn(n.lv?`升级：${snCostTxt(c2)}`:`建工棚：${snCostTxt(c2)}`,n.lv?`Upgrade: ${snCostTxt(c2)}`:`Work camp: ${snCostTxt(c2)}`,()=>{if(tnWork(n.id))refresh();},!why);b.dataset.tn=n.id;row.appendChild(b);}
     const v=sbtn('在地图上看','Show on map',()=>{CSEL={tn:n.id};const p=tlXY(n.t);CC.tx=p.x-VW/2/CC.z;CC.ty=p.y-VH/2/CC.z;showCamp();campUI();},true);row.appendChild(v);box.appendChild(row);}
   if(!list.length)box.insertAdjacentHTML('beforeend',`<div class="tip">${T('附近无资源点。','No resource nodes nearby.')}</div>`);return box;};
 {const old=drawTerr;drawTerr=function(g,id){if(TN.gone.has(id))return;return old.apply(this,arguments);};}
