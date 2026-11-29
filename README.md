@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.95 — Roadside Provisions
+
+The Trade screen has Buy beside Sell. Basic provisions, including timber, can be ordered before a local market is built, even with zero local stock. Roadside imports cost 35% more than established-market imports. The quote includes delivery time; goods are withdrawn from a reachable friendly Song supplier and arrive through the existing cart system. Empty suppliers cannot create stock, and the chosen quantity survives refresh. Roadside selling retains its lower prices.
+
+Checks: `roadside-buy.cjs`, `roadside-sales.cjs` and `advisers.cjs`, including actual purchase controls on desktop and phone, exact inventory/payment changes, travelling delivery and duplicate-arrival protection.
+
 ### v0.94 — Village Duties
 
 Fit companions physically present in an owned settlement provide local benefits. Stationed Sister Su adds 15 percentage points to wounded recovery and 15% to local defensive strength and defending troop endurance. Big Ma adds 25% to staffed production, workshop capacity and nearby worked resource nodes; extra manufactured output still consumes its recipe inputs. The field medic continues to help her own banner rather than an absent town's hospital. Injured companions cannot provide village bonuses.

@@ -84,7 +84,7 @@ function dynastyNote(zh,en){const d=dynastyState();d.ledger.unshift({month:campa
 function dynastyDonate(id){const near=dynastyNearest(id,3);if(!dynastyPlanning()||CG.T[id]?.own!=='song'||!near||dynastyInfluence(id)>=100||!dynastyPay(near.to,{silver:40,grain:60}))return false;const d=dynastyState();d.influence[id]=Math.min(100,dynastyInfluence(id)+20);CG.T[id].st.grain+=60;saveGame();return true;}
 function dynastyShipment(kind,from,to,goods,extra={}){const path=supplyPath(from,to);if(!path)return null;return shipNew(kind,from,to,goods,{dynasty:true,path,trail:[from],at:from,step:0,speed:1,eta:Math.max(1,path.length-1),left:Math.max(1,path.length-1),...extra});}
 // v0.25 (t249): each market prices its own goods (±10%, fixed per town and good) and distance adds 6% per extra month of road
-function dyTradePrice(from,to,k,n){const base=(DY_PRICE[k]||99)*n*1.15,d=Math.max(0,((supplyPath(from,to)||[]).length||2)-2);let h=7;for(const c of from+'|'+k)h=(h*31+c.charCodeAt(0))>>>0;return Math.ceil(base*(.9+(h%21)/100)*(1+.06*d));}
+function dyTradePrice(from,to,k,n){const base=(DY_PRICE[k]||99)*n*1.15,d=Math.max(0,((supplyPath(from,to)||[]).length||2)-2);let h=7;for(const c of from+'|'+k)h=(h*31+c.charCodeAt(0))>>>0;return Math.ceil(base*(.9+(h%21)/100)*(1+.06*d)*(marketLv(to)?1:1.35));}
 function dynastyTrade(from,to,k,n=20){
  const s=CG.T[from],box=EQ.includes(k)?s?.eq:s?.st,price=dyTradePrice(from,to,k,n);
  if(!dynastyPlanning()||s?.own!=='song'||!owned(to)||!DY_PRICE[k]||!supplyPath(from,to)||!dynastyNearest(from,4)||box[k]<n||(EQ.includes(k)&&dynastyInfluence(from)<40)||!dynastyCanPay(to,{silver:price}))return false;
@@ -152,3 +152,9 @@ function dynastyTick(){
 {const old=endTurn;endTurn=function(){const before=CG&&campaignMonth(),r=old();if(CG&&campaignMonth()!==before){dynastyTick();saveGame();}return r;};}
 {const old=campStart;campStart=function(){old();dynastyInit();};}
 {const old=campLoad;campLoad=function(){old();dynastyInit();};}
+
+const ROADSIDE_BASIC_GOODS=['grain','timber','stone','ore','hide','leather','cloth','fish','vegetables','fruit','beans','hemp','clay','coal','oil','herbs','salt'];
+function basicResourceSuppliers(to,k){if(!owned(to)||!ROADSIDE_BASIC_GOODS.includes(k)||!Number.isFinite(DY_PRICE[k]))return [];const out=[];for(const from of Object.keys(CG.T)){const s=CG.T[from];if(s.own!=='song'||!(s.st[k]>0))continue;const path=supplyPath(from,to);if(!path||path.length>5||!dynastyNearest(from,4))continue;if(typeof hdAtWar==='function'&&path.some(id=>CG.T[id].own==='song'&&hdAtWar(sfOf(id))))continue;out.push({from,stock:Math.floor(s.st[k]),months:Math.max(1,path.length-1)});}return out;}
+function basicPurchaseAvailable(id,k){return basicResourceSuppliers(id,k).reduce((n,s)=>Math.max(n,s.stock),0);}
+function basicPurchaseQuote(id,k,n){if(!Number.isInteger(n)||n<=0)return null;return basicResourceSuppliers(id,k).filter(s=>s.stock>=n).map(s=>({...s,cost:dyTradePrice(s.from,id,k,n)})).sort((a,b)=>a.months-b.months||a.cost-b.cost||a.from.localeCompare(b.from))[0]||null;}
+function buyBasicResource(id,k,n){const q=basicPurchaseQuote(id,k,n);return !!q&&dynastyPlanning()&&dynastyTrade(q.from,id,k,n);}

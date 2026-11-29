@@ -74,4 +74,4 @@ html body{font-family:"Segoe UI","Microsoft YaHei",sans-serif}
 
 .village-officers{display:grid;gap:8px;margin:10px 0}.village-officer{display:grid;grid-template-columns:1fr auto;gap:3px 8px;padding:8px;border:1px solid #73755a;border-radius:4px}.village-officer strong{color:var(--gold)}.village-officer small{grid-column:1;font-size:11px;line-height:1.5;color:var(--muted)}#campUI .village-officer .btn{grid-column:2;grid-row:1/3;align-self:center;font-size:11px;padding:5px 8px;margin:0}
 
-.roadside-sales select,.roadside-sales input{background:#172e23;color:#eee4c8;border:1px solid #819272;border-radius:4px;padding:8px;margin:4px;max-width:100%;box-sizing:border-box}.roadside-sales input{width:90px}.roadside-sales select{min-width:140px}.roadside-sales .btn{margin:4px}
+.roadside-sales select,.roadside-sales input{background:#172e23;color:#eee4c8;border:1px solid #819272;border-radius:4px;padding:8px;margin:4px;max-width:100%;box-sizing:border-box}.roadside-sales input{width:90px}.roadside-sales select{min-width:140px}.roadside-sales .btn{margin:4px;max-width:100%;white-space:normal}
