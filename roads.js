@@ -4,7 +4,7 @@
 // The player surveys a path; a stretch built beside an existing road upgrades and merges
 // into it instead of drawing a second line. Old official roads migrate as broad (tier 2)
 // so existing marches keep their 3× pace. Raiders can tear a road up; it can be repaired.
-const RD={V:'t285',MUL:[0,2,3,4],WORK:4,UP:10,mode:0,path:[],drag:0,hover:-1,mask:null,ver:0,net:null,
+const RD={V:'t290',MUL:[0,2,3,4],WORK:4,UP:10,mode:0,path:[],drag:0,hover:-1,mask:null,ver:0,net:null,
   COST:{
     plain:{silver:8,timber:6,stone:2,work:1},
     steppe:{silver:8,timber:6,stone:2,work:1},
@@ -406,7 +406,20 @@ function rdSkeleton(set){const W=TL.W,H=TL.H,edges=[],seen=new Set();
       if(di&&dj&&has(i+di,j)&&has(i,j+dj))continue;
       const m=tlIdx(ni,nj),k=rdKey(t,m);if(seen.has(k))continue;seen.add(k);edges.push([t,m]);}}
   return edges;}
-function rdPolylines(set,tierOf){const edges=rdSkeleton(set),adj=new Map();
+// Display adjacency omits a diagonal whenever a paid orthogonal route already
+// joins its endpoints. The simulation/bundling graph retains its existing rules.
+function rdVisualSkeleton(set){
+ const W=TL.W,has=(x,y)=>x>=0&&y>=0&&x<W&&y<TL.H&&set.has(tlIdx(x,y)),edges=[];
+ for(const t of set){const x=t%W,y=Math.floor(t/W);
+  for(const [dx,dy]of [[1,0],[0,1],[1,1],[1,-1]]){
+   if(!has(x+dx,y+dy))continue;
+   if(dx&&dy&&(has(x+dx,y)||has(x,y+dy)))continue;
+   edges.push([t,tlIdx(x+dx,y+dy)]);
+  }
+ }
+ return edges;
+}
+function rdPolylines(set,tierOf){const edges=rdVisualSkeleton(set),adj=new Map();
   for(const [a,b] of edges){(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a);}
   const used=new Set(),lines=[];
   const deg=t=>(adj.get(t)||[]).length;
@@ -427,19 +440,27 @@ function rdPolylines(set,tierOf){const edges=rdSkeleton(set),adj=new Map();
       else{buf.push(t);tr0=tr;st0=st;}}
     flush();}
   return {edges,lines:out};}
-function rdXY(t,prev,next,wiggle){const p=tlXY(t);let x=p.x,y=p.y;
-  if(TL.ter[t]===TTW){const o=prev!=null?tlXY(prev):next!=null?tlXY(next):null;if(o){x=(x+o.x)/2;y=(y+o.y)/2;}}
-  if(wiggle&&prev!=null&&next!=null&&TL.ter[t]!==TTW){const tx=tlXY(next).x-tlXY(prev).x,ty=tlXY(next).y-tlXY(prev).y,l=Math.hypot(tx,ty)||1;
-    const u=Math.sin(t*12.9898)*43758.5453;const n=((u-Math.floor(u))-0.5)*2.0;
-    x-=ty/l*n;y+=tx/l*n;}
-  return {x,y};}
+function rdXY(t,prev,next,wiggle){
+ const p=tlXY(t);if(!wiggle||prev==null||next==null||rdProtect(t))return p;
+ const a=tlXY(prev),b=tlXY(next),d=Math.hypot(b.x-a.x,b.y-a.y)||1;
+ const n=Math.sin(t*12.9898)*.55;return {x:p.x-(b.y-a.y)/d*n,y:p.y+(b.x-a.x)/d*n};
+}
 function rdPts(tiles,wiggle){return tiles.map((t,i)=>rdXY(t,tiles[i-1],tiles[i+1],wiggle));}
-function rdCurve(q,pts){if(pts.length<2)return;q.beginPath();q.moveTo(pts[0].x,pts[0].y);
-  if(pts.length===2){q.lineTo(pts[1].x,pts[1].y);return;}
-  for(let i=0;i<pts.length-1;i++){const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
-    for(let s=1;s<=6;s++){const t=s/6,t2=t*t,t3=t2*t;
-      q.lineTo(.5*((2*p1.x)+(-p0.x+p2.x)*t+(2*p0.x-5*p1.x+4*p2.x-p3.x)*t2+(-p0.x+3*p1.x-3*p2.x+p3.x)*t3),
-               .5*((2*p1.y)+(-p0.y+p2.y)*t+(2*p0.y-5*p1.y+4*p2.y-p3.y)*t2+(-p0.y+3*p1.y-3*p2.y+p3.y)*t3));}}}
+// Rounded corners stay inside the local tile corridor; no spline overshoot.
+function rdTrace(q,pts){
+ if(pts.length<2)return;q.moveTo(pts[0].x,pts[0].y);
+ for(let i=1;i<pts.length-1;i++){
+  const a=pts[i-1],b=pts[i],c=pts[i+1],u=Math.hypot(b.x-a.x,b.y-a.y),v=Math.hypot(c.x-b.x,c.y-b.y);
+  if(!u||!v)continue;const r=Math.min(TL.S*.46,u*.48,v*.48);
+  q.lineTo(b.x-(b.x-a.x)*r/u,b.y-(b.y-a.y)*r/u);
+  q.quadraticCurveTo(b.x,b.y,b.x+(c.x-b.x)*r/v,b.y+(c.y-b.y)*r/v);
+ }
+ const end=pts[pts.length-1];q.lineTo(end.x,end.y);
+}
+function rdCurve(q,pts){q.beginPath();rdTrace(q,pts);}
+function rdSamples(pts){
+ const out=[],sink={moveTo(x,y){out.push({x,y});},lineTo(x,y){out.push({x,y});},quadraticCurveTo(cx,cy,x,y){const a=out[out.length-1];for(let i=1;i<=6;i++){const t=i/6,u=1-t;out.push({x:u*u*a.x+2*u*t*cx+t*t*x,y:u*u*a.y+2*u*t*cy+t*t*y});}}};rdTrace(sink,pts);return out;
+}
 function rdNet(){if(!tlEnsure()||!RD.mask)return {edges:[],lines:[],jobs:[],nEdge:0,nStroke:0,ver:RD.ver};
   if(RD.net&&RD.net.ver===RD.ver&&RD.net.W===TL.W)return RD.net;
   const fin=new Set(),job=new Set(),N=TL.W*TL.H;
@@ -458,68 +479,106 @@ function rdGraph(){const n=rdNet(),seen=new Set();let dup=0;
       const c1=has(tlIdx(i+di,j)),c2=has(tlIdx(i,j+dj));if(c1&&c2){diagSkip++;if(seen.has(rdKey(t,m)))diagKept++;}}}
   const skel=n.edges.filter(([a,b])=>!(TL.ter[a]===TTW&&TL.ter[b]===TTW));
   return {nEdge:skel.length,nDrawn:seen.size,nLines:n.lines.length,dup,diagSkip,diagKept,once:dup===0&&seen.size===skel.length&&diagKept===0};}
-function rdLW(w,k){return Math.max(w,1.15/(k||1));}
-
+function rdLW(w,k){return Math.max(w,.55/Math.max(.1,k||1));}
 function rdStroke(q,pts,col,w,dash){if(pts.length<2)return;q.strokeStyle=col;q.lineWidth=w;q.setLineDash(dash||[]);rdCurve(q,pts);q.stroke();q.setLineDash([]);}
-function rdPaintLine(q,L,k){const wig=L.tier===1&&L.kind==='ok',pts=rdPts(L.tiles,wig);if(pts.length<2)return;
-  const bo=rdLineBoost(L),px=w=>rdLW(w*bo,k);
-  if(L.kind==='job'){rdStroke(q,pts,'rgba(70,52,30,.22)',px(3.2));rdStroke(q,pts,'rgba(168,138,90,.55)',px(1.8),[5,5]);return;}
-  if(L.kind==='dmg'){rdStroke(q,pts,'rgba(60,32,16,.45)',px(4.0),[6,7]);rdStroke(q,pts,'rgba(110,70,40,.7)',px(2.2),[4,8]);return;}
-  if(L.tiles.every(t=>TL.ter[t]===TTW))return;
-  if(L.tier>=3){
-    rdStroke(q,pts,'rgba(70,60,44,.32)',px(12));
-    rdStroke(q,pts,'rgba(74,72,66,.9)',px(9.0));
-    rdStroke(q,pts,'rgba(148,146,138,.96)',px(7.0));
-    rdStroke(q,pts,'rgba(200,198,190,.75)',px(3.4));
-    // flagstone seams
-    q.save();q.strokeStyle='rgba(70,68,62,.4)';q.lineWidth=px(.7);
-    for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,pxn=-uy,pyn=ux;
-      for(let s=8;s<l;s+=10){const x=a.x+ux*s,y=a.y+uy*s,hw=3.1;q.beginPath();q.moveTo(x-pxn*hw,y-pyn*hw);q.lineTo(x+pxn*hw,y+pyn*hw);q.stroke();}}
-    q.restore();
-  }else if(L.tier>=2){
-    rdStroke(q,pts,'rgba(80,58,32,.28)',px(9.5));
-    rdStroke(q,pts,'rgba(120,88,52,.55)',px(7.2));
-    rdStroke(q,pts,'rgba(168,128,78,.88)',px(5.6));
-    rdStroke(q,pts,'rgba(198,160,104,.45)',px(2.2));
-    rdStroke(q,pts,'rgba(90,64,38,.35)',px(1.15));
-  }else{
-    rdStroke(q,pts,'rgba(90,68,40,.22)',px(5.0));
-    rdStroke(q,pts,'rgba(126,94,58,.55)',px(2.7));
-    rdStroke(q,pts,'rgba(150,114,72,.45)',px(1.3));
-    // faint wheel ruts
-    rdStroke(q,pts,'rgba(70,50,30,.28)',px(.7));
-  }
-  // bridges sit on top of the road they belong to
-  for(let i=0;i<L.tiles.length;i++){const t=L.tiles[i];if(TL.ter[t]!==TBR)continue;
-    const a=rdXY(t,L.tiles[i-1],L.tiles[i+1],false);const b=i?rdXY(L.tiles[i-1],L.tiles[i-2],t,false):L.tiles[i+1]?rdXY(L.tiles[i+1],t,L.tiles[i+2],false):a;
-    const dx=a.x-b.x,dy=a.y-b.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l,pxn=-uy,pyn=ux;
-    const hw=L.tier>=3?6.5:L.tier>=2?5.4:3.6,len=14;
-    q.save();q.translate(a.x,a.y);q.transform(ux,uy,pxn,pyn,0,0);
-    if(L.tier>=3){q.fillStyle='rgba(130,128,122,.95)';q.fillRect(-len,-hw,len*2,hw*2);q.strokeStyle='rgba(70,68,64,.8)';q.lineWidth=1;q.strokeRect(-len,-hw,len*2,hw*2);}
-    else{q.fillStyle=L.tier>=2?'rgba(132,96,58,.95)':'rgba(120,88,52,.85)';q.fillRect(-len,-hw,len*2,hw*2);
-      q.strokeStyle='rgba(60,40,22,.65)';q.lineWidth=.8;for(let s=-len+3;s<len;s+=3.2){q.beginPath();q.moveTo(s,-hw);q.lineTo(s,hw);q.stroke();}}
-    q.restore();}}
-function rdPaint(q,x0,y0,w,h,k){if(!tlEnsure()||!RD.mask)return;const net=rdNet();
-  q.save();q.scale(k,k);q.translate(-x0,-y0);q.lineCap='round';q.lineJoin='round';
-  // draw lower tiers first so a paved artery sits cleanly on a trail join
-  const order=L=>L.kind==='job'?-1:L.kind==='dmg'?0:rdLineBoost(L);
-  const lines=net.lines.slice().sort((a,b)=>order(a)-order(b));
-  for(const L of lines)rdPaintLine(q,L,k);
-  for(const L of net.jobs||[])rdPaintLine(q,L,k);
-  q.restore();}
+function rdVisualWidth(L){const boost=1+Math.min(.28,Math.max(0,rdLineBoost(L)-1)*.24);return (L.tier>=3?5.8:L.tier>=2?4.1:1.9)*boost;}
+function rdBridgePieces(tiles,adj){
+ const set=new Set(tiles),neighbors=t=>(adj.get(t)||[]).filter(n=>set.has(n)),used=new Set(),pieces=[];
+ if(tiles.length===1){const p=tlXY(tiles[0]),ns=(adj.get(tiles[0])||[]).map(tlXY);let a=ns[0]||{x:p.x+1,y:p.y},b=p,d=0;
+  for(const x of ns)for(const y of ns){const n=Math.hypot(x.x-y.x,x.y-y.y);if(n>d){d=n;a=x;b=y;}}
+  const len=Math.hypot(a.x-b.x,a.y-b.y)||1,dx=(a.x-b.x)/len*TL.S*.45,dy=(a.y-b.y)/len*TL.S*.45;
+  return [[{x:p.x-dx,y:p.y-dy},{x:p.x+dx,y:p.y+dy}]];
+ }
+ const walk=(a,b)=>{const path=[a];used.add(rdKey(a,b));while(true){path.push(b);if(neighbors(b).length!==2)break;const c=neighbors(b).find(t=>t!==a);if(c==null||used.has(rdKey(b,c)))break;used.add(rdKey(b,c));a=b;b=c;}return path;};
+ const add=path=>{const points=path.map(tlXY);for(const end of [0,points.length-1])if(neighbors(path[end]).length===1){const p=points[end],other=points[end===0?1:end-1],d=Math.hypot(p.x-other.x,p.y-other.y)||1;points[end]={x:p.x+(p.x-other.x)/d*TL.S*.45,y:p.y+(p.y-other.y)/d*TL.S*.45};}pieces.push(points);};
+ for(const t of tiles)if(neighbors(t).length!==2)for(const n of neighbors(t))if(!used.has(rdKey(t,n)))add(walk(t,n));
+ for(const t of tiles)for(const n of neighbors(t))if(!used.has(rdKey(t,n)))add(walk(t,n));return pieces;
+}
+function rdRoadGeometry(net=rdNet()){
+ if(net.art)return net.art;const groups=new Map(),lines=[],bridgeTiles=new Set(),adj=new Map();
+ for(const [a,b]of net.edges){(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a);}
+ for(const L of [...net.lines,...net.jobs]){
+  if(L.tiles.every(t=>TL.ter[t]===TTW))continue;
+  const pts=rdPts(L.tiles,L.tier===1&&L.kind==='ok'),width=Math.round(rdVisualWidth(L)*4)/4,key=L.kind+':'+L.tier+':'+width;
+  let group=groups.get(key);if(!group){group={kind:L.kind,tier:L.tier,width,path:new Path2D()};groups.set(key,group);}
+  rdTrace(group.path,pts);lines.push({...L,pts,samples:rdSamples(pts),width});
+  if(L.kind==='ok')for(const t of L.tiles)if(TL.ter[t]===TBR&&rdOpen(t))bridgeTiles.add(t);
+ }
+ const bridges=[],seen=new Set();
+ for(const tile of bridgeTiles){if(seen.has(tile))continue;const component=[tile];seen.add(tile);
+  for(let i=0;i<component.length;i++)for(const n of adj.get(component[i])||[])if(bridgeTiles.has(n)&&rdTier(n)===rdTier(tile)&&!seen.has(n)){seen.add(n);component.push(n);}
+  const pieces=rdBridgePieces(component,adj),points=pieces.flat(),xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
+  const tier=Math.max(...component.map(rdTier));bridges.push({tiles:component,pieces,x,y,length:Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))+TL.S,tier,width:tier>=3?8:6.8});
+ }
+ return net.art={groups:[...groups.values()].sort((a,b)=>a.tier-b.tier),lines,bridges};
+}
+function rdSurface(q,G,k,pass){
+ const w=rdLW(G.width,k),job=G.kind==='job',bad=G.kind==='dmg';let color,width,dash=[];
+ if(pass===0){color=job?'#c0ad7d70':bad?'#8d694749':'#88724e32';width=w+2.8;}
+ else if(pass===1){color=job?'#ab8d54':bad?'#875b42':G.tier>=3?'#8f8a76':G.tier>=2?'#a88a59':'#9e855b';width=w+(job||bad?0:1);dash=job?[3,7]:bad?[7,5]:[];}
+ else{if(job||bad)return;color=G.tier>=3?'#c6bea3':G.tier>=2?'#c4aa76':'#b39b6c';width=w;}
+ q.strokeStyle=color;q.lineWidth=width;q.setLineDash(dash);q.stroke(G.path);q.setLineDash([]);
+}
+function rdAlongSamples(samples,spacing,fn){let carry=spacing*.5;
+ for(let i=1;i<samples.length;i++){const a=samples[i-1],b=samples[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(!len)continue;while(carry<=len){const u=carry/len;fn(a.x+dx*u,a.y+dy*u,dx/len,dy/len);carry+=spacing;}carry-=len;}
+}
+function rdRoadDetails(q,L,k,bounds){
+ if(L.kind!=='ok'||k<.6)return;const w=L.width;
+ q.strokeStyle=L.tier>=3?'#776f5660':'#70563832';q.lineWidth=L.tier>=3?.55:.4;q.beginPath();
+ rdAlongSamples(L.samples,L.tier>=3?7:15,(x,y,ux,uy)=>{
+  if(x<bounds.x0-16||x>bounds.x1+16||y<bounds.y0-16||y>bounds.y1+16)return;
+  if(L.tier>=3){const r=w*.43;q.moveTo(x-uy*r,y+ux*r);q.lineTo(x+uy*r,y-ux*r);}
+  else if(L.tier===2){for(const side of [-1,1]){const n=side*w*.24;q.moveTo(x-ux*2-uy*n,y-uy*2+ux*n);q.lineTo(x+ux*2-uy*n,y+uy*2+ux*n);}}
+ });q.stroke();
+}
+function rdPaintBridge(q,B){
+ const path=new Path2D();for(const points of B.pieces)rdTrace(path,points);
+ q.save();q.lineCap='butt';q.lineJoin='round';q.strokeStyle='#62513b40';q.lineWidth=B.width+2.5;q.stroke(path);
+ q.strokeStyle=B.tier>=3?'#837b65':'#806743';q.lineWidth=B.width+1;q.stroke(path);
+ q.strokeStyle=B.tier>=3?'#bdb397':'#bca373';q.lineWidth=B.width;q.stroke(path);
+ q.strokeStyle=B.tier>=3?'#776e575e':'#74583299';q.lineWidth=.6;q.beginPath();
+ for(const points of B.pieces)rdAlongSamples(rdSamples(points),B.tier>=3?6:3.5,(x,y,ux,uy)=>{const r=B.width*.49;q.moveTo(x-uy*r,y+ux*r);q.lineTo(x+uy*r,y-ux*r);});q.stroke();
+ q.strokeStyle='#998b6b';q.lineWidth=2;q.beginPath();for(const points of B.pieces)for(const end of [0,points.length-1]){const p=points[end],a=points[end===0?1:end-1],dx=p.x-a.x,dy=p.y-a.y,l=Math.hypot(dx,dy)||1,r=B.width*.65;q.moveTo(p.x-dy/l*r,p.y+dx/l*r);q.lineTo(p.x+dy/l*r,p.y-dx/l*r);}q.stroke();q.restore();
+}
+function rdPaintLine(q,L,k){const net={edges:[],lines:[L],jobs:[]},art=rdRoadGeometry(net);for(let pass=0;pass<3;pass++)for(const G of art.groups)rdSurface(q,G,k,pass);for(const line of art.lines)rdRoadDetails(q,line,k,{x0:-Infinity,y0:-Infinity,x1:Infinity,y1:Infinity});}
+function rdPaint(q,x0,y0,w,h,k){
+ if(!tlEnsure()||!RD.mask)return;const art=rdRoadGeometry(),bounds={x0,y0,x1:x0+w/k,y1:y0+h/k};
+ q.save();q.scale(k,k);q.translate(-x0,-y0);q.lineCap='round';q.lineJoin='round';
+ // Paint the entire network's shoulders before any surface, so junctions merge.
+ for(let pass=0;pass<3;pass++)for(const G of art.groups)rdSurface(q,G,k,pass);
+ for(const L of art.lines)rdRoadDetails(q,L,k,bounds);
+ for(const B of art.bridges)if(B.x+B.length>bounds.x0&&B.x-B.length<bounds.x1&&B.y+B.length>bounds.y0&&B.y-B.length<bounds.y1)rdPaintBridge(q,B);
+ q.restore();
+}
 if(typeof mapBaseLayers==='function'){const old=mapBaseLayers;mapBaseLayers=function(q,A,x0,y0,w,h,k){old.apply(this,arguments);try{rdPaint(q,x0,y0,w,h,k);}catch(e){console.error('rd base',e);}};if(typeof MAPB!=='undefined'){MAPB.tiles.clear();MAPB.lo=null;}}
+function rdPreviewTiles(path,plan){
+ const work=new Set([...(plan?.build||[]),...(plan?.fix||[])]),out=[];
+ for(let i=0;i<path.length;i++){let t=path[i];if(!rdOpen(t)&&!work.has(t)&&!rdBusy(t)){const snap=rdMergeAt(t,path[i-1],path[i+1]);if(snap!=null)t=snap;}if(out[out.length-1]!==t)out.push(t);}
+ return out;
+}
+function rdPreviewRuns(tiles,plan){
+ const sets={fresh:new Set(plan?.build||[]),up:new Set((plan?.up||[]).map(u=>u.t)),fix:new Set(plan?.fix||[])};
+ const type=t=>sets.fresh.has(t)?'fresh':sets.fix.has(t)?'fix':sets.up.has(t)?'up':'existing',runs=[];
+ for(let i=1;i<tiles.length;i++){
+  const a=tiles[i-1],b=tiles[i];if(Math.max(Math.abs(a%TL.W-b%TL.W),Math.abs(Math.floor(a/TL.W)-Math.floor(b/TL.W)))>1)continue;const da=type(a),db=type(b),kind=da==='fresh'||db==='fresh'?'fresh':da==='fix'||db==='fix'?'fix':da==='up'||db==='up'?'up':'existing';
+  let run=runs[runs.length-1];if(!run||run.kind!==kind||run.tiles[run.tiles.length-1]!==a){run={kind,tiles:[a]};runs.push(run);}run.tiles.push(b);
+ }
+ return runs;
+}
 function rdDrawPreview(g){if(!RD.mode||!TL.ready||MODE!=='camp')return;const sc=iconScale();
-  let tiles=RD.path.slice();if(RD.hover>=0&&!RD.drag&&rdCanTile(RD.hover))tiles=rdJoin(tiles,RD.hover);
-  const plan=tiles.length?rdPlan(tiles):null;
-  if(tiles.length){const built=tiles.filter(t=>rdOpen(t)||(plan&&plan.up.some(u=>u.t===t))),fresh=plan?plan.build:tiles.filter(t=>!rdOpen(t));
-    if(built.length){const pts=rdPts(built,false);rdStroke(g,pts.map(p=>c2s(p.x,p.y)),'rgba(255,230,150,.95)',6.5*sc,[0,0]);rdStroke(g,pts.map(p=>c2s(p.x,p.y)),'rgba(230,200,120,.9)',4*sc);}
-    if(fresh.length){const pts=fresh.map(t=>{const p=tlXY(t);return c2s(p.x,p.y);});if(typeof tlTrail==='function')tlTrail(g,pts,'rgba(255,214,120,.85)',2.2*sc,[7*sc,5*sc]);else rdStroke(g,pts,'rgba(255,214,120,.85)',2.2*sc,[7*sc,5*sc]);}
-    for(const t of tiles){const s=c2s(tlXY(t).x,tlXY(t).y);const up=plan&&plan.up.some(u=>u.t===t),on=rdOpen(t),fix=plan&&plan.fix.includes(t),nw=plan&&plan.build.includes(t);
-      g.fillStyle=up?'rgba(200,170,70,.95)':fix?'rgba(80,140,200,.9)':on?'rgba(80,160,80,.7)':nw?'rgba(220,160,60,.9)':'rgba(200,80,60,.9)';
-      g.beginPath();g.arc(s.x,s.y,(up?6:4)*sc,0,TAU);g.fill();}}
+ let tiles=RD.path.slice();if(RD.hover>=0&&!RD.drag&&rdCanTile(RD.hover))tiles=rdJoin(tiles,RD.hover);
+ const plan=tiles.length?rdPlan(tiles):null;tiles=rdPreviewTiles(tiles,plan);
+ if(tiles.length){
+  const colors={fresh:'#f1d38d',up:'#eee2a4',fix:'#dda18c',existing:'#b2c7a3'};
+  g.save();
+  for(const t of tiles){const p=c2s(tlXY(t).x-TL.S/2,tlXY(t).y-TL.S/2);g.fillStyle='rgba(232,202,125,.10)';g.fillRect(p.x,p.y,TL.S*CC.z,TL.S*CC.z);}
+  for(const run of rdPreviewRuns(tiles,plan)){const pts=rdPts(run.tiles,false).map(p=>c2s(p.x,p.y));rdStroke(g,pts,'rgba(53,43,27,.65)',4.5*sc);rdStroke(g,pts,colors[run.kind],2.5*sc,run.kind==='fresh'?[6*sc,4*sc]:[]);}
+  for(const t of new Set([tiles[0],tiles[tiles.length-1]])){const p=c2s(tlXY(t).x,tlXY(t).y);g.fillStyle='#f2ddb1';g.strokeStyle='#655338';g.lineWidth=1.2;g.beginPath();g.arc(p.x,p.y,3.5*sc,0,TAU);g.fill();g.stroke();}
+  g.restore();
+ }
   const S=CG&&CG.rd;if(S)for(const j of S.jobs){if(!j.p.length)continue;const t=j.p[0],p=c2s(tlXY(t).x,tlXY(t).y),need=rdNeedJob(j),kk=(j.pr||0)/need;
     if(p.x<-20||p.x>VW+20||p.y<-20||p.y>VH+20)continue;g.fillStyle='rgba(30,18,8,.85)';g.fillRect(p.x-10*sc,p.y-18*sc,20*sc,5*sc);g.fillStyle='#e8c56a';g.fillRect(p.x-10*sc,p.y-18*sc,20*sc*kk,5*sc);}}
 {const old=drawMarch;drawMarch=function(g){const r=old.apply(this,arguments);try{rdDrawPreview(g);}catch(e){console.error('rd preview',e);}return r;};}
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{k+='|rd'+RD.ver+(RD.mode?'m'+RD.path.length+'h'+RD.hover:'');}catch(e){}return k;};}
 (function(){if(document.getElementById('rdCss'))return;const st=document.createElement('style');st.id='rdCss';st.textContent='#rdBar{box-shadow:0 6px 24px rgba(20,10,0,.4)}';document.head.appendChild(st);})();
-window.__rd={RD,rdState,rdOpen,rdTier,rdMul,rdPlan,rdGraph,rdMesh,rdSkeleton,rdMigrate,rdBundle,rdConfirm,rdPath,rdPick,rdMode,rdTick,rdDamage,rdRaidCut,rdTileCost,rdBaseCost,rdUpCost,rdSum,rdWhy,rdWorkTiles,rdJoin,rdMergeAt,V:RD.V};
+window.__rd={RD,rdState,rdOpen,rdTier,rdMul,rdPlan,rdGraph,rdMesh,rdSkeleton,rdVisualSkeleton,rdRoadGeometry,rdSamples,rdPreviewRuns,rdPreviewTiles,rdMigrate,rdBundle,rdConfirm,rdPath,rdPick,rdMode,rdTick,rdDamage,rdRaidCut,rdTileCost,rdBaseCost,rdUpCost,rdSum,rdWhy,rdWorkTiles,rdJoin,rdMergeAt,V:RD.V};

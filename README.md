@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.90 — Roads of the Frontier
+
+Campaign roads use slimmer earth tracks and pale stone paving, with rounded corners and shared junction surfaces. Redundant diagonal drawing shortcuts no longer form triangles at bends. Approaches meet beneath settlement icons, and connected bridge decks follow their actual constructed tiles. Surveys show the same curved route, including upgrades snapping to the existing road, with small endpoint markers instead of a chain of large dots.
+
+This changes presentation: the tile grid, construction payments, maintenance, road tiers, movement costs, damage and supply remain under their existing owners. Geometry is cached until roads change. Checks: `tests/roads.cjs` and `tests/road-art.cjs`.
+
 ### v0.70 — Song Market Streets
 
 The village has a compact square enclosure, a south-facing gate centred in the entry view, paired market-street frontages and residential side lanes. Existing and future building plots share the same plan so new development preserves earned homes. Prosperous towns gain stone flag paving. Only developed frontage creates visible streets; future sites retain open ground.
