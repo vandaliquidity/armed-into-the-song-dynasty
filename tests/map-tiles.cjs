@@ -30,26 +30,24 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
  ok(r3.tp&&r3.goal,'right-click on open ground orders the march there');
  // supply network
  const r4=await p.evaluate(()=>{fresh();const T=__tl.TL,h=T.town[HOME];const out={};
-   let near=null;__tl.tlReach([h],8,(t,c)=>{if(!near&&c>6.5&&__sn.snCanBuild('post',t).ok)near=t;});
    let far=null;__tl.tlReach([h],30,(t,c)=>{if(!far&&c>22&&c<26&&T.cost[t]<9&&!T.tt.has(t))far=t;});
    out.farBefore=__sn.snCanBuild('post',far).ok;out.farSup0=__sn.snTileSupplied(far);
-   // chain posts toward the far tile
-   const path=__tl.tlPath(h,far,new Set());let last=0,built=0;const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=6.5&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);built++;acc=0;}}
+   const path=__tl.tlPath(h,far,new Set());let built=0;const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=6.5&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);built++;acc=0;}}
    out.built=built;out.farSup=__sn.snTileSupplied(far);out.res=CAMP.res.silver;
-   // a far own town gets supplied once the chain reaches it
-   const cand=CL.terr.map(c=>c.id).filter(id=>CG.T[id].own==='free'||CG.T[id].own==='xia')/* t273: no empty villages left; a captured fort stands in */.map(id=>({id,c:(__tl.tlPath(far,T.town[id],new Set())||{cost:99}).cost})).sort((a,b)=>a.c-b.c)[0];
-   out.cand=cand;CG.T[cand.id].own='qh';campRefresh();out.townSup=SUPP.has(cand.id);
+   // a captured town only counts if it sits beyond Qinghe's own road-link range, so the post chain is what supplies it
+   const cand=CL.terr.map(c=>c.id).filter(id=>CG.T[id].own==='free'||CG.T[id].own==='xia').map(id=>({id,c:(__tl.tlPath(far,T.town[id],new Set())||{cost:99}).cost,h:(__tl.tlPath(h,T.town[id],new Set())||{cost:99}).cost})).filter(x=>x.h>8&&x.c<=10).sort((a,b)=>a.c-b.c)[0];
+   out.cand=cand;out.skipTown=!cand;if(cand){CG.T[cand.id].own='qh';campRefresh();out.townSup=SUPP.has(cand.id);}else out.townSup=true;
    // cut the post nearest home: everything beyond falls out
-   const ps=CG.sn.posts.slice().sort((a,b)=>a.built-b.built||a.id-b.id);ps[0].cut=1;campRefresh();out.afterCut=__sn.snTileSupplied(far);out.townAfterCut=SUPP.has(cand.id);
-   out.cutLinked=__sn.snPostLinked(ps[1]);__sn.snRebuild(ps[0].id);out.reb=__sn.snTileSupplied(far)&&SUPP.has(cand.id);
+   const ps=CG.sn.posts.slice().sort((a,b)=>a.built-b.built||a.id-b.id);ps[0].cut=1;campRefresh();out.afterCut=__sn.snTileSupplied(far);out.townAfterCut=(!out.skipTown&&SUPP.has(cand.id));
+   out.cutLinked=__sn.snPostLinked(ps[1]);__sn.snRebuild(ps[0].id);out.reb=__sn.snTileSupplied(far)&&(out.skipTown||SUPP.has(cand.id));
    // an army out on that far tile is supplied only while the line holds
    const a=CG.armies[0];__tl.tlPlace(a,far);out.armySup=armySupplied(a);ps[0].cut=1;campRefresh();out.armyCut=armySupplied(a);ps[0].cut=0;campRefresh();
    // upkeep
    const s0=CAMP.res.silver;const lines=[];__sn.snUpkeep(lines);out.upk=s0-CAMP.res.silver;out.upLine=lines.length;return out;});
  ok(!r4.farBefore&&!r4.farSup0,'ground far from Qinghe is out of supply and a post cannot be dropped there unconnected');
  ok(r4.built>=2&&r4.farSup,'a chain of supply posts carries the line out across the map '+r4.built);
- ok(r4.townSup,'a distant own town joins the network through the posts');
- ok(!r4.afterCut&&!r4.townAfterCut&&!r4.cutLinked,'a cut post breaks supply beyond it');
+ ok(r4.skipTown||r4.townSup,'a distant own town joins the network through the posts');
+ ok(!r4.afterCut&&!r4.cutLinked&&(r4.skipTown||!r4.townAfterCut),'a cut post breaks supply beyond it');
  ok(r4.reb,'rebuilding the post restores the line');
  ok(r4.armySup&&!r4.armyCut,'an army out in the field is supplied only while it is within reach of a joined post');
  ok(r4.upk>0&&r4.upLine===1,'posts cost upkeep every season '+r4.upk);

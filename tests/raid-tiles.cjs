@@ -6,8 +6,8 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
  const setup=async(ctx)=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.stack));await p.goto(url,{waitUntil:'networkidle'});await p.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady,null,{timeout:90000});
    await p.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');window.fresh=()=>{B=null;showCamp();__sw.cstart();campRefresh();CAMP.res.silver+=3000;CAMP.res.timber=(CAMP.res.timber||0)+3000;CAMP.res.stone=(CAMP.res.stone||0)+800;CAMP.res.grain+=800;};
      // a chain of posts out to a far tile, and a free town beyond it taken over
-     window.chain=()=>{const T=__tl.TL,h=T.town[HOME];let far=null;__tl.tlReach([h],30,(t,c)=>{if(!far&&c>22&&c<26&&T.cost[t]<9&&!T.tt.has(t))far=t;});
-       const path=__tl.tlPath(h,far,new Set());const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=6.5&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);acc=0;}}
+     window.chain=()=>{const T=__tl.TL,h=T.town[HOME];let far=null;__tl.tlReach([h],36,(t,c)=>{if(!far&&c>22&&c<26&&T.cost[t]<9&&!T.tt.has(t))far=t;});
+       const path=__tl.tlPath(h,far,new Set());const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=10&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);acc=0;}}
        campRefresh();return far;};
      window.ride=(bd,n)=>{const out=[];for(let i=0;i<n&&bd.st!=='dead'&&bd.st!=='home';i++){CG.month=(CG.month%3)+1;if(CG.month===1)CG.turn++;__rt.rtMonth(true);out.push({st:bd.st,t:bd.t,trail:bd.trail.slice()});}return out;};
      window.far1=(t0,min)=>{const T=__tl.TL;let f=null;__tl.tlReach([t0],min+12,(t,c)=>{if(!f&&c>min&&!T.tt.has(t)&&T.cost[t]<9)f=t;});return f;};});return p;};

@@ -17,8 +17,8 @@ function carFree(){const C=carState();return C?Math.max(0,C.n-carTradeUsed()):0;
 {const old=tradeRoutes;tradeRoutes=function(){const out=old.apply(this,arguments);try{if(!CG||!CG.tn||!out)return out;CAR._all=out.slice();const C=carState();
   const keep=out.slice().sort((a,b)=>b.v-a.v).slice(0,C.n);CAR.unserved=out.filter(r=>!keep.includes(r));return out.filter(r=>keep.includes(r));}catch(e){console.error(e);return out;}};}
 function carReach(n){const h=TL.town[HOME];if(h==null)return null;const sup=snTileSupplied(n.t)||tlDt(n.t,h)<=7;if(!sup)return {ok:false,why:['不在补给网内','off the supply network']};
-  const p=tlPath(h,n.t,snEnemyTiles());if(!p||!p.length)return {ok:false,why:['无路可达','no road there']};if(p.length>CAR.RANGE)return {ok:false,why:[`路远（${p.length}格）`,`too far (${p.length} tiles)`],p};return {ok:true,p};}
-function carNodeNote(n){if(!n.lv)return '';const r=carReach(n);return r&&r.ok?Ts(`车程${r.p.length}格`,`${r.p.length} tiles by cart`):`<b style="color:#ffb070">${Ts('滞留：','stranded: ')}${Ts(...(r?r.why:['无路','no road']))}</b>`;}
+  const p=tlPath(h,n.t,snEnemyTiles());if(!p||!p.length)return {ok:false,why:['无路可达','no road there']};if(p.cost>CAR.RANGE)return {ok:false,why:[`路远（${Math.round(p.cost)}程）`,`too far (${Math.round(p.cost)} move)`],p};return {ok:true,p};}
+function carNodeNote(n){if(!n.lv)return '';const r=carReach(n);return r&&r.ok?Ts(`车程${Math.round(r.p.cost)}程`,`${Math.round(r.p.cost)} move by cart`):`<b style="color:#ffb070">${Ts('滞留：','stranded: ')}${Ts(...(r?r.why:['无路','no road']))}</b>`;}
 function carStranded(){const out=[];for(const n of tnHeld()){const st=tnStock(n);if(!st)continue;const r=carReach(n);if(!r||!r.ok)out.push({n,st,why:r?r.why:['无路','no road']});}return out;}
 function carStrandedSum(){return carStranded().reduce((a,x)=>a+x.st,0);}
 // ------------------------------------------------------------------ building

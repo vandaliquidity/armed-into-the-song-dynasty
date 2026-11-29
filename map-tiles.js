@@ -1,6 +1,6 @@
 /* v0.73 tiled campaign map (t268). The whole scroll is a grid of 32-unit tiles with terrain read from the painted map:
    rivers (impassable except fords and bridges), mountain cores (impassable except passes), hills, Ordos/Tengger sand,
-   northern steppe and open plains. Armies march to any tile by A* over terrain costs (24 points a season); towns, forts
+   northern steppe and open plains. Armies march to any tile by A* over terrain costs (24 points a season; roads.js makes off-road slower and paved roads faster); towns, forts
    and resource posts sit on their own tiles. The old town-to-town link lines are gone; roads only appear as the built
    network on the Supply and Trade layers (supply-net.js). Terrain tint and the faint grid are baked into the cached map
    base tiles, so panning costs nothing extra. Legacy code still sees a.loc (the nearest friendly town is the anchor
@@ -8,16 +8,16 @@
 'use strict';
 const TL={S:32,W:0,H:0,ter:null,cost:null,ready:false,tt:new Map(),town:{},MP:24,KM:7.9,fords:[],bridges:[],passes:[],ver:1};
 const TL_T=[
-  {k:'plain',zh:'平原',en:'Plains',c:1},
-  {k:'steppe',zh:'草原',en:'Steppe',c:1.25,col:'rgba(196,186,96,.13)'},
-  {k:'hill',zh:'丘陵',en:'Hills',c:2,col:'rgba(126,98,62,.13)'},
-  {k:'desert',zh:'沙漠',en:'Desert',c:2.5,col:'rgba(222,176,92,.22)'},
+  {k:'plain',zh:'平原',en:'Plains',c:3},
+  {k:'steppe',zh:'草原',en:'Steppe',c:3.75,col:'rgba(196,186,96,.13)'},
+  {k:'hill',zh:'丘陵',en:'Hills',c:6,col:'rgba(126,98,62,.13)'},
+  {k:'desert',zh:'沙漠',en:'Desert',c:7.5,col:'rgba(222,176,92,.22)'},
   {k:'mtn',zh:'高山',en:'Mountains',c:Infinity,col:'rgba(74,64,52,.20)'},
   {k:'river',zh:'大河',en:'River',c:Infinity},
-  {k:'ford',zh:'渡口',en:'Ford',c:2.5},
-  {k:'bridge',zh:'桥',en:'Bridge',c:1},
-  {k:'pass',zh:'关隘',en:'Mountain pass',c:2.5,col:'rgba(120,96,60,.12)'},
-  {k:'town',zh:'城邑',en:'Settlement',c:1}];
+  {k:'ford',zh:'渡口',en:'Ford',c:7.5},
+  {k:'bridge',zh:'桥',en:'Bridge',c:3},
+  {k:'pass',zh:'关隘',en:'Mountain pass',c:7.5,col:'rgba(120,96,60,.12)'},
+  {k:'town',zh:'城邑',en:'Settlement',c:3}];
 const TPL=0,TST=1,THI=2,TDE=3,TMT=4,TRV=5,TFO=6,TBR=7,TPA=8,TTW=9;
 function tlIdx(i,j){return j*TL.W+i;}
 function tlOf(x,y){const i=clamp(Math.floor(x/TL.S),0,TL.W-1),j=clamp(Math.floor(y/TL.S),0,TL.H-1);return tlIdx(i,j);}
@@ -57,18 +57,19 @@ function tlBlocks(goal){const B=new Set();if(!CG)return B;for(const id in CG.T){
 // binary heap keyed on f
 function tlHeap(){const k=[],v=[];return {k,v,push(f,t){k.push(f);v.push(t);let i=k.length-1;while(i>0){const p=(i-1)>>1;if(k[p]<=k[i])break;[k[p],k[i]]=[k[i],k[p]];[v[p],v[i]]=[v[i],v[p]];i=p;}},
   pop(){const t=v[0],lf=k.pop(),lt=v.pop();if(k.length){k[0]=lf;v[0]=lt;let i=0;for(;;){const l=2*i+1,r=l+1;let m=i;if(l<k.length&&k[l]<k[m])m=l;if(r<k.length&&k[r]<k[m])m=r;if(m===i)break;[k[m],k[i]]=[k[i],k[m]];[v[m],v[i]]=[v[i],v[m]];i=m;}}return t;},get size(){return k.length;}};}
-function tlStepCost(a,b){const W=TL.W,d=(a%W!==b%W)&&(Math.floor(a/W)!==Math.floor(b/W));return TL.cost[b]*(d?Math.SQRT2:1);}
+function tlMoveCost(t){return TL.cost[t];}
+function tlStepCost(a,b){const W=TL.W,d=(a%W!==b%W)&&(Math.floor(a/W)!==Math.floor(b/W));return tlMoveCost(b)*(d?Math.SQRT2:1);}
 // A*: {path:[tiles after the start, ending at goal], cost} or null
 function tlPath(s,g,block){tlEnsure();if(s==null||g==null)return null;if(s===g)return Object.assign([],{cost:0});if(!tlPass(g))return null;block=block||tlBlocks(g);
   const W=TL.W,G=TL.g,F=TL.from,ST=TL.stamp,gen=++TL.gen,gi=g%W,gj=(g-gi)/W,h=t=>{const di=Math.abs(t%W-gi),dj=Math.abs(Math.floor(t/W)-gj);return Math.max(di,dj)+(Math.SQRT2-1)*Math.min(di,dj);};
   const H=tlHeap();ST[s]=gen;G[s]=0;F[s]=-1;H.push(h(s),s);let n=0;
   const CL0=TL.cl||(TL.cl=new Uint32Array(W*TL.H));
-  while(H.size){const t=H.pop();if(t===g)break;if(CL0[t]===gen)continue;CL0[t]=gen;if(++n>W*TL.H*2)return null;const gt=G[t];tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+TL.cost[m]*mul;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;H.push(c+h(m),m);}});}
+  while(H.size){const t=H.pop();if(t===g)break;if(CL0[t]===gen)continue;CL0[t]=gen;if(++n>W*TL.H*2)return null;const gt=G[t];tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+tlMoveCost(m)*mul;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;H.push(c+h(m),m);}});}
   if(ST[g]!==gen)return null;const p=[];for(let t=g;t!==s;t=F[t])p.push(t);p.reverse();p.cost=G[g];return p;}
 // cost-limited Dijkstra from several sources: f(tile,cost) for every tile reached
 function tlReach(srcs,max,f,block){tlEnsure();const G=TL.g,ST=TL.stamp,gen=++TL.gen,H=tlHeap();block=block||new Set();
   for(const s of srcs){if(s==null)continue;ST[s]=gen;G[s]=0;H.push(0,s);}
-  while(H.size){const t=H.pop();const gt=G[t];if(gt>max)continue;if(f(t,gt)===false)return;tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+TL.cost[m]*mul;if(c>max)return;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;H.push(c,m);}});}}
+  while(H.size){const t=H.pop();const gt=G[t];if(gt>max)continue;if(f(t,gt)===false)return;tlNb(t,(m,mul)=>{if(block.has(m)||!tlPass(m))return;const c=gt+tlMoveCost(m)*mul;if(c>max)return;if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;H.push(c,m);}});}}
 function tlTurns(cost){return Math.max(1,Math.ceil((cost-1e-6)/TL.MP));}
 // ---------------------------------------------------------------- armies on tiles
 function tlTownTile(id){tlEnsure();return TL.town[id];}
@@ -179,7 +180,8 @@ function tlMoveBtn(t,sx,sy){const old=$('cMoveGo');if(old)old.remove();const as=
 // tile card (open ground): terrain, movement cost, supply; supply-net.js adds the build buttons
 function tlTileCard(t){const T=tlTer(t),w=rsEl('div','sw-card');w.dataset.tile=t;const sup=typeof snTileSupplied==='function'?snTileSupplied(t):null;
   w.appendChild(rsEl('div','sw-h',`▦ ${Ts(T.zh,T.en)}`));
-  w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===Infinity?Ts('不可通行','impassable'):T.c}</b> · ${Ts('每月行程','A month\'s march')} ${TL.MP}<br>${sup==null?'':(sup?'✓ '+Ts('在补给范围内','Inside supply range'):'✕ '+Ts('补给不及','Out of supply range'))}`));
+  const mc=T.c===Infinity?Infinity:Math.round(tlMoveCost(t)*100)/100;const on=typeof rdOpen==='function'&&rdOpen(t);
+w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===Infinity?Ts('不可通行','impassable'):mc}</b>${T.c===Infinity||T.c===mc?'':Ts(on?'（官道）':'（野路 '+T.c+'）',on?' (on a road)':' (off-road '+T.c+')')} · ${Ts('每月行程','A month\'s march')} ${TL.MP}<br>${sup==null?'':(sup?'✓ '+Ts('在补给范围内','Inside supply range'):'✕ '+Ts('补给不及','Out of supply range'))}`));
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tile!=null&&TL.ready){const w=rsEl('div');w.appendChild(tlTileCard(CSEL.tile));return w;}const w=old.apply(this,arguments);try{const t=w.querySelector('.tip');if(t)t.innerHTML=t.innerHTML.replace('再点相邻地块进军','再点任一城邑或空地进军').replace('then a neighbouring territory to march','then any town or open ground to march');}catch(e){}return w;};}
 // migration: armies of an old save sit on their town's tile
@@ -187,4 +189,4 @@ function tlTileCard(t){const T=tlTer(t),w=rsEl('div','sw-card');w.dataset.tile=t
 // hover over open ground repaints the cached layer only when the hovered tile changes
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(TL.ready&&CG&&RTS.hov&&rtsArmies().length){const w=s2c(RTS.hov.x,RTS.hov.y);k+='|h'+tlOf(w.x,w.y);}let m='';for(const a of CG.armies)m+=(a.tile||0)+(a.tp?'>'+a.tp.p.length:'')+',';k+='|'+m;}catch(e){}return k;};}
 const TLC={k:'',p:null};{const old=tlArmyPath;tlArmyPath=function(a,goal){const k=tlArmyTile(a)+'>'+goal+'|'+(CG.turn||0)+'|'+(MP?MP.ver:0);if(TLC.k===k)return TLC.p;const p=old(a,goal);TLC.k=k;TLC.p=p;return p;};}
-window.__tl={TL,TL_T,tlBuild,tlEnsure,tlPath,tlReach,tlOf,tlXY,tlOrder,tlMarch,tlArmyTile,tlPlace,tlGoTile,tlTurns,tlBlocks,tlTileCard,tlStepCost,V:'t268'};
+window.__tl={TL,TL_T,tlBuild,tlEnsure,tlPath,tlReach,tlOf,tlXY,tlOrder,tlMarch,tlArmyTile,tlPlace,tlGoTile,tlTurns,tlBlocks,tlTileCard,tlStepCost,tlMoveCost,V:'t268'};

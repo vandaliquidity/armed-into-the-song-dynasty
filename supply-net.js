@@ -1,10 +1,10 @@
 'use strict';
 // v0.75 (t268) built supply and trade network. Supply no longer flows by itself along town-to-town roads: Qinghe's
 // depot, the player's own towns and the posts, camps and waystations the player builds on map tiles are the nodes,
-// and two nodes are linked when an overland march between them (tile path, enemy towns block) is within the longer of
+// and two nodes are linked when an overland march between them (tile path, including paved roads, enemy towns block) is within the longer of
 // their reaches. Towns relay 5 move, supply posts 8, camps 12, waystations 9 (trade only).
 //  - SUPP = own towns joined to the depot + allied Song towns (they keep their own magazines).
-//  - an army is supplied on any tile within reach of a joined node (post 6, camp 9, town 5, depot 6) or 3 of a Song town.
+//  - an army is supplied on any tile within reach of a joined node (post 8, camp 12, town 7, depot 8) or 4 of a Song town.
 //  - trade routes run between market towns (or chartered Song towns) joined through towns and waystations only.
 //  - posts cost silver/timber, have upkeep each season and a guard (garrison slot) that can be raised twice.
 //  - a cut post (raiders, see raid-tiles.js) stops relaying until rebuilt.
@@ -12,13 +12,13 @@
 // roads their supplied towns and trade routes used to run on (snMigrate), so nothing that was supplied is cut.
 const SN={V:'t268',legacy:0,sig:'',s:null,t:null,field:null,fsig:'',paths:new Map(),spr:new Map(),ver:0};
 const SN_K={
-  post:{zh:'补给站',en:'Supply post',ic:'⛺',cost:{silver:60,timber:40},up:{silver:3},link:8,arm:6,vis:5,gar:30,net:'s',
-    d:{zh:'延伸补给线：相距8程内互相接济，周围6程内的部曲有粮。',en:'Extends the supply line: links to nodes within 8 move and feeds bands within 6.'}},
-  camp:{zh:'营寨',en:'Supply camp',ic:'🏕',cost:{silver:120,timber:80,stone:30},up:{silver:6,grain:4},link:12,arm:9,vis:7,gar:80,net:'s',
-    d:{zh:'大营：相距12程内接济，周围9程内的部曲有粮，守兵更多。',en:'A large camp: links within 12 move, feeds bands within 9, a stronger guard.'}},
-  way:{zh:'驿站',en:'Waystation',ic:'🐫',cost:{silver:50,timber:40},up:{silver:2},link:9,arm:0,vis:4,gar:20,net:'t',
-    d:{zh:'商队歇脚之所：相距9程内的市镇与驿站连成商路。',en:'A caravan stop: market towns and waystations within 9 move join into trade routes.'}}};
-const SN_TOWN={link:5,arm:5,vis:4},SN_HOME={link:6,arm:6,vis:5},SN_SONG_ARM=3,SN_MAXL=12,SN_MAXA=9;
+  post:{zh:'补给站',en:'Supply post',ic:'⛺',cost:{silver:60,timber:40},up:{silver:3},link:12,arm:8,vis:5,gar:30,net:'s',
+    d:{zh:'延伸补给线：相距12程内互相接济，周围8程内的部曲有粮。',en:'Extends the supply line: links to nodes within 12 move and feeds bands within 8.'}},
+  camp:{zh:'营寨',en:'Supply camp',ic:'🏕',cost:{silver:120,timber:80,stone:30},up:{silver:6,grain:4},link:16,arm:12,vis:7,gar:80,net:'s',
+    d:{zh:'大营：相距16程内接济，周围12程内的部曲有粮，守兵更多。',en:'A large camp: links within 16 move, feeds bands within 12, a stronger guard.'}},
+  way:{zh:'驿站',en:'Waystation',ic:'🐫',cost:{silver:50,timber:40},up:{silver:2},link:12,arm:0,vis:4,gar:20,net:'t',
+    d:{zh:'商队歇脚之所：相距12程内的市镇与驿站连成商路。',en:'A caravan stop: market towns and waystations within 12 move join into trade routes.'}}};
+const SN_TOWN={link:7,arm:7,vis:4},SN_HOME={link:8,arm:8,vis:5},SN_SONG_ARM=4,SN_MAXL=16,SN_MAXA=12;
 const SN_GUARD={cost:{silver:40,grain:40},up:{silver:2},max:2};
 function snState(){if(!CG)return null;if(!CG.sn){CG.sn={v:1,posts:[],nid:1};snMigrate();}return CG.sn;}
 function snPost(id){const S=snState();return S&&S.posts.find(p=>p.id===id);}
@@ -47,7 +47,7 @@ function snField(){snCompute();if(SN.field&&SN.fsig===SN.sig)return SN.field;con
   const src=(t,arm)=>{if(t==null||arm<=0)return;const g0=SN_MAXA-arm;if(g0<G[t]){G[t]=g0;H.push(g0,t);}};
   for(const i of SN.s.conn){const n=SN.s.N[i];src(n.t,n.arm);}
   for(const id in CG.T)if(CG.T[id].own==='song')src(TL.town[id],SN_SONG_ARM);
-  while(H.size){const t=H.pop(),gt=G[t];if(f[t])continue;if(gt>SN_MAXA+1e-6)continue;f[t]=1;tlNb(t,(m,mul)=>{if(blk.has(m)||!tlPass(m))return;const c=gt+TL.cost[m]*mul;if(c<=SN_MAXA+1e-6&&c<G[m]-1e-6){G[m]=c;H.push(c,m);}});}
+  while(H.size){const t=H.pop(),gt=G[t];if(f[t])continue;if(gt>SN_MAXA+1e-6)continue;f[t]=1;tlNb(t,(m,mul)=>{if(blk.has(m)||!tlPass(m))return;const c=gt+tlMoveCost(m)*mul;if(c<=SN_MAXA+1e-6&&c<G[m]-1e-6){G[m]=c;H.push(c,m);}});}
   SN.field=f;SN.fsig=SN.sig;return f;}
 function snTileSupplied(t){if(!CG||!tlEnsure()||t==null)return false;return !!snField()[t];}
 // ------------------------------------------------------------------ supply, armies, trade
@@ -94,7 +94,8 @@ function snBridge(k,from,to){const K=SN_K[k],p=tlPath(from,to,snEnemyTiles());if
   for(let i=1;i<tiles.length;i++){acc+=tlStepCost(tiles[i-1],tiles[i]);const t=tiles[i];
     if(i===tiles.length-1)break;
     const okTile=!TL.tt.has(t)&&tlPass(t)&&!snPostAt(t);if(acc<=K.link-1&&okTile)cand={t,acc};
-    if(acc>K.link-1){if(!cand)return n;snBuild(k,cand.t,true);n++;const rest=acc-cand.acc;acc=rest;cand=null;last=t;if(n>20)return n;}}
+    if(acc>K.link-1){if(!cand){acc=0;cand=null;continue;}snBuild(k,cand.t,true);n++;const rest=acc-cand.acc;acc=rest;cand=null;last=t;if(n>20)return n;}}
+  if(cand&&acc>K.link-1){snBuild(k,cand.t,true);n++;}
   return n;}
 function snMigrate(){if(!CG||!tlEnsure())return;const S=CG.sn;SN.legacy=1;let oldSupp,oldRoutes=[];try{oldSupp=snLegacySupp();oldRoutes=(tradeRoutes()||[]).map(r=>[r.a,r.b]);}finally{SN.legacy=0;}
   SN.sig='';let placed=0;
