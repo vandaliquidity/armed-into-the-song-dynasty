@@ -77,7 +77,7 @@ function journeyChoice(key){
     if(j.trust>=2){deepS();CG.off.luwan={hired:1,loy:80,lvl:0,wins:0,army:null,gov:null};j.recruited=true;}
     CG.trade.qinzhou=1;CG.trade.qingshui=1;
     if(!CAMP.done.includes(1)){CAMP.done.push(1);CAMP.next=Math.max(CAMP.next,2);CAMP.unl.tea=1;CAMP.unl.heroes=1;CG.story.ch2t=CG.turn;}
-    if(j.result.rescued&&CG.T.shijia.own==='free')claimTerr('shijia');
+    if(j.result.rescued&&(CG.T.shijia.own==='free'||CG.T.shijia.own==='gone'))claimTerr('shijia');
     CAMP.res.rep+=10;
     journeyNote(key==='market'?'归来后扩建集市，商旅开始在清河落脚。':'归来后扩建医馆，伤兵与乡人有了安身处。',key==='market'?'A larger market welcomes the returning caravan. Traders now have a reason to stop in Qinghe.':'An expanded hospital welcomes the returning caravan. Wounded soldiers and villagers have a place to recover.');
     if(j.recruited)journeyNote('陆婉带着账簿留下，愿为清河效力（每季俸银8，可任命知寨）。','Lu Wan stays with her account books and joins your officers (8 silver seasonal salary; available as governor).');

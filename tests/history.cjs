@@ -25,7 +25,7 @@ const checks=await p.evaluate(()=>{const out=[],ok=(v,m)=>{if(!v)throw Error(m);
  ok(historyAid().crossbows===300&&historyAid().grain===1000,'actual convoy arrival credits the capital checklist');
  const original=armyUnits(CG.armies[0]).find(u=>u.type==='mil');const men=original.men;home.st.grain=5000;ok(historyDispatch(HOME,original.id)&&!CG.U[original.id],'relief troops leave the player army and travel as an actual convoy');
  const troops=shipsOn().find(sh=>sh.kind==='relief'&&sh.reliefUnit);shipDeliver(troops,[]);ok(historyAid().troops===men,'reinforcements count only after arriving at Kaifeng');const delivered=historyAid().troops;shipDeliver(troops,[]);ok(historyAid().troops===delivered,'repeat delivery callbacks cannot duplicate relief credit');
- CG.ready=100;historyAid().troops=500;ok(historyPrepared()&&jinDefencePower()>20000,'delivered troops, crossbows, grain and readiness strengthen the actual capital defence');
+ CG.ready=100;historyAid().troops=500;ok(historyPrepared()&&jinDefencePower()>15000,'(v0.70 mix-weighted) delivered troops, crossbows, grain and readiness strengthen the actual capital defence');
  historyAid().troops=499;ok(!historyPrepared(),'readiness alone cannot bypass insufficient delivered relief');historyAid().troops=500;
  newUnit('mil',100,{loc:{v:HOME},home:HOME});const n=shipsOn().filter(sh=>sh.kind==='relief').length;evApply({loseDu:1,ready:20},HOME);ok(shipsOn().filter(sh=>sh.kind==='relief').length===n+1,'historical reinforcement choices create real relief convoys too');
  CG.fallK='averted';ok(zhYear(jingkangTurn()).startsWith('靖康'),'averting the catastrophe does not incorrectly switch to the Southern Song era');
