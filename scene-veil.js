@@ -6,7 +6,7 @@
 // atlases, people/animal sheets, the warehouse kit...); asset-track.js counts each until loaded and decoded. When nothing has
 // been pending for a few frames the veil fades out once, over a finished scene. A failed asset counts as settled, so its
 // fallback is what is shown from the start and nothing swaps later.
-const VEIL={el:null,on:false,st:null,log:[],miss:[],QUIET:5,CAP:60000};
+const VEIL={el:null,on:false,st:null,log:[],miss:[],QUIET:5,CAP:150000,SLOW:12000};
 function veilEl(){let d=VEIL.el;if(d&&d.isConnected)return d;d=document.createElement('div');d.id='sceneVeil';
   d.style.cssText='position:fixed;inset:0;z-index:99990;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#3a2a1a 0%,#140e08 80%);color:#f0e2c4;opacity:1;transition:opacity .45s ease;pointer-events:auto';
   d.innerHTML='<div id="sceneVeilN" style="font-size:30px;letter-spacing:8px;color:#f4d27a;text-shadow:0 3px 0 #5a1810"></div><div style="font-family:Georgia,serif;letter-spacing:3px;margin:6px 0 16px;color:#e8c070;font-size:13px">入村 · ENTERING</div><div style="width:min(360px,70vw);height:8px;border:1px solid #b8862e;border-radius:5px;background:#2a1a10;overflow:hidden"><i id="sceneVeilI" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#c03a20,#f0c040);transition:width .2s"></i></div>';
@@ -44,7 +44,8 @@ if(typeof songCell==='function'){const old=songCell;songCell=function(k){const r
 window.__veil={VEIL,veilBegin,veilCovering};
 // warm-up: while the title screen idles, fetch and decode the sheets every village needs, so entering is a short veil, not a long one
 const VEIL_WARM=['storehouse_a','storehouse_b','treasury','armoury','barracks','gate_hamlet','gate_village','gate_town','home_cottage_a','home_cottage_b','home_cottage_c','smithy','bowyer','quarry','saddlery','hall','field_spring','field_summer','field_autumn','field_winter'];
-function veilWarm(){if(VEIL.warmed||window.__noVeilWarm||typeof sprReady==='undefined'||!sprReady||MODE!=='title')return;VEIL.warmed=performance.now();
+function veilWarm(){if(VEIL.warmed||window.__noVeilWarm||typeof sprReady==='undefined'||!sprReady||MODE!=='title')return;VEIL.warmed=performance.now();if(VEIL.warmed>VEIL.SLOW){VEIL.warmSkipped=1;return;}// a slow line: the warm-up's megabytes would only queue in front of what the first town really needs
+  
   const call=n=>{try{if(typeof window[n]==='function')window[n]();}catch(e){}};
   ASSETS.tag='warm';try{for(const n of ['songPeopleLoad','songAnimalsLoad','vuLoad','vpLoad','vlLoad','vyLoad','whArtLoad','songBuildingsLoad'])call(n);
   // Song sheets that register their cells only when a town needs them: fetch and decode the same URL into the browser's image
