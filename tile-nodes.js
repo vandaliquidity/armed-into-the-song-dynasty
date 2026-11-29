@@ -158,6 +158,7 @@ function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;c
 if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const n=CG&&CG.tn&&CG.tn.nodes.find(x=>x.t===t);if(n)return tnCard(n);return old.apply(this,arguments);};}
 // supply posts cannot be raised on a node's own tile
 if(typeof snCanBuild==='function'){const old=snCanBuild;snCanBuild=function(k,t){if(CG&&CG.tn&&CG.tn.nodes.some(n=>n.t===t))return {ok:false,why:['此处为资源点','a resource node stands here']};return old.apply(this,arguments);};}
+if(typeof window!=='undefined'&&window.__sn)window.__sn.snCanBuild=snCanBuild;
 window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,V:TN.V};
 // the settlement panel's "resource sites" box now lists the tile nodes around the settlement
 resourceSiteHelp=function(id,refresh){const box=document.createElement('div');box.className='wk';box.id='cResourceSites';const S=tnState(),c=TL.ready?TL.town[id]:null,R=id===HOME?7:5;

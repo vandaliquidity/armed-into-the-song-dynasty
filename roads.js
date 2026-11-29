@@ -17,7 +17,7 @@ const RD={V:'t285',MUL:[0,2,3,4],WORK:4,UP:10,mode:0,path:[],drag:0,hover:-1,mas
     town:{silver:0,timber:0,stone:0,work:0}},
   UP1:{silver:4,timber:2,stone:4,work:1},
   UP2:{silver:8,timber:2,stone:14,work:2}};
-function rdState(){if(!CG)return null;if(!CG.rd){CG.rd={v:1,b:{},jobs:[],nid:1,tier:{},tv:0};rdMigrate();}rdEnsureTiers();rdSync();return CG.rd;}
+function rdState(){if(!CG)return null;if(!CG.rd){CG.rd={v:1,b:{},jobs:[],nid:1,tier:{},tv:0};rdMigrate();}rdEnsureTiers();rdEnsureBundle();rdSync();return CG.rd;}
 function rdSync(){if(!CG||!tlEnsure())return;const N=TL.W*TL.H;if(!RD.mask||RD.mask.length!==N)RD.mask=new Uint8Array(N);else RD.mask.fill(0);
   const S=CG.rd;if(!S)return;for(const [k,v] of Object.entries(S.b||{})){const t=+k;if(t>=0&&t<N)RD.mask[t]=v;}
   for(const j of S.jobs||[])for(const t of j.p)if(t>=0&&t<N&&!RD.mask[t])RD.mask[t]=2;}
@@ -38,12 +38,12 @@ function rdDirAt(t){if(!tlEnsure())return null;const W=TL.W,i=t%W,j=(t-i)/W;let 
   for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;const m=tlIdx(ni,nj);if(!(rdOpen(m)||(RD.mask&&RD.mask[m]===3)))continue;
     if(!n){sx=di;sy=dj;}else if(di*sx+dj*sy<0){sx-=di;sy-=dj;}else{sx+=di;sy+=dj;}n++;}
   if(!n)return null;const l=Math.hypot(sx,sy)||1;return {x:sx/l,y:sy/l};}
-function rdMergeAt(t,prev,next){if(!tlEnsure()||t==null)return null;const W=TL.W,i=t%W,j=(t-i)/W;
+function rdMergeAt(t,prev,next,maxD){if(!tlEnsure()||t==null)return null;const W=TL.W,i=t%W,j=(t-i)/W,D=maxD==null?2:maxD;
   let dx=0,dy=0;if(prev!=null){dx+=i-(prev%W);dy+=j-Math.floor(prev/W);}if(next!=null){dx+=(next%W)-i;dy+=Math.floor(next/W)-j;}
   const len=Math.hypot(dx,dy);if(len){dx/=len;dy/=len;}let best=null,bd=99;
-  for(const [oi,oj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+oi,nj=j+oj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;
+  for(let oj=-D;oj<=D;oj++)for(let oi=-D;oi<=D;oi++){if(!oi&&!oj)continue;const ni=i+oi,nj=j+oj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;
     const r=tlIdx(ni,nj);if(TL.ter[r]===TTW)continue;if(!(rdOpen(r)||(CG&&CG.rd&&CG.rd.b&&CG.rd.b[r]===3)))continue;
-    if(len&&Math.abs(oi*dx+oj*dy)>0.55)continue;
+    if(len&&Math.abs(oi*dx+oj*dy)>0.55*Math.hypot(oi,oj))continue;
     const rd=rdDirAt(r);if(len&&rd&&Math.abs(rd.x*dx+rd.y*dy)<0.55)continue;
     const d=Math.hypot(oi,oj);if(d<bd){bd=d;best=r;}}
   return best;}
@@ -79,7 +79,7 @@ function rdPaintLinks(into){if(!CL||!CL.links)return 0;let n=0;
   for(const [a,b] of CL.links){const p=tPos(a),q=tPos(b);if(!p||!q||Math.hypot(p.x-q.x,p.y-q.y)>900)continue;
     tlLine(p.x,p.y,q.x,q.y,t=>{if(!rdCanTile(t))return;if(into[t]!==1){into[t]=1;n++;}});}
   return n;}
-function rdMigrate(){if(!CG||!tlEnsure())return;const S=CG.rd||(CG.rd={v:1,b:{},jobs:[],nid:1,tier:{},tv:0});if(S.mig){rdEnsureTiers();rdSync();return;}
+function rdMigrate(){if(!CG||!tlEnsure())return;const S=CG.rd||(CG.rd={v:1,b:{},jobs:[],nid:1,tier:{},tv:0});if(S.mig){rdEnsureTiers();rdEnsureBundle();rdSync();return;}
   S.mig=1;if(!S.b)S.b={};if(!S.tier)S.tier={};const n=rdPaintLinks(S.b);for(const [k,v] of Object.entries(S.b))if(v===1||v===3)S.tier[k]=S.tier[k]||2;S.tv=2;S.placed=n;rdInvalidate();
   if(n&&CG.log)cgLog('🛤',Ts(`勘定官道：沿旧路铺设${n}里`,`Official roads surveyed: ${n} tiles along the old roads`));}
 function rdWhy(tiles){if(!tiles||!tiles.length)return ['尚未选定路线','no path chosen'];
@@ -152,6 +152,250 @@ function rdCardBtns(t){const w=rsEl('div','rd-btns');w.style.cssText='display:fl
 if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const w=old.apply(this,arguments);try{if(tlEnsure()&&rdCanTile(t))w.appendChild(rdCardBtns(t));}catch(e){}return w;};}
 {const old=topCommands;topCommands=function(){const r=old.apply(this,arguments);try{const body=document.querySelector('#topCommands details[data-menu="logistics"] .top-menu-body');if(body&&!document.getElementById('rdBtn')){const b=btn('🛤 官道','🛤 Roads',()=>rdMode(1));b.id='rdBtn';body.appendChild(b);}}catch(e){}return r;};}
 
+// ---------------------------------------------------------------- t289: bundle the migrated mesh into a trunk-and-branch skeleton
+function rdProtect(t){if(!tlEnsure()||t==null)return false;const ty=TL.ter[t];if(ty===TTW||ty===TBR||ty===TFO||ty===TPA)return true;if(typeof snPostAt==='function'&&snPostAt(t))return true;return false;}
+function rdMaskRoads(){const N=TL.W*TL.H,m=new Uint8Array(N);for(let t=0;t<N;t++){if(TL.ter[t]===TTW||(CG.rd&&CG.rd.b&&(CG.rd.b[t]===1||CG.rd.b[t]===3)))m[t]=1;}return m;}
+function rdDilate(src){const W=TL.W,H=TL.H,out=src.slice();for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(!src[j*W+i])continue;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;out[nj*W+ni]=1;}}return out;}
+function rdErode(src){const W=TL.W,H=TL.H,out=new Uint8Array(src.length);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(!src[j*W+i])continue;let ok=1;for(let dj=-1;dj<=1&&ok;dj++)for(let di=-1;di<=1;di++){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H||!src[nj*W+ni]){ok=0;break;}}if(ok)out[j*W+i]=1;}
+  return out;}
+function rdClose(src){return rdErode(rdDilate(src));}
+function rdN8(mask,i,j){const W=TL.W,H=TL.H,g=(di,dj)=>{const ni=i+di,nj=j+dj;return ni<0||nj<0||ni>=W||nj>=H?0:mask[nj*W+ni];};
+  // P2..P9: N,NE,E,SE,S,SW,W,NW
+  return [g(0,-1),g(1,-1),g(1,0),g(1,1),g(0,1),g(-1,1),g(-1,0),g(-1,-1)];}
+function rdThin(mask,protect){const W=TL.W,H=TL.H;let changed=1,guard=0;
+  while(changed&&guard++<64){changed=0;for(const sub of [0,1]){const del=[];
+    for(let j=0;j<H;j++)for(let i=0;i<W;i++){const t=j*W+i;if(!mask[t]||protect[t])continue;
+      const p=rdN8(mask,i,j),B=p[0]+p[1]+p[2]+p[3]+p[4]+p[5]+p[6]+p[7];if(B<2||B>6)continue;
+      let A=0,prev=p[7];for(let k=0;k<8;k++){if(prev===0&&p[k]===1)A++;prev=p[k];}if(A!==1)continue;
+      if(sub===0&&(p[0]*p[2]*p[4]!==0||p[2]*p[4]*p[6]!==0))continue;
+      if(sub===1&&(p[0]*p[2]*p[6]!==0||p[0]*p[4]*p[6]!==0))continue;
+      del.push(t);}
+    for(const t of del){mask[t]=0;changed=1;}}
+    // break leftover 2×2 blocks
+    for(let j=0;j<H-1;j++)for(let i=0;i<W-1;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;
+      if(mask[a]&&mask[b]&&mask[c]&&mask[d]){const cand=[a,b,c,d].find(t=>!protect[t]);if(cand!=null){mask[cand]=0;changed=1;}}}}
+  return mask;}
+function rdSetOf(mask){const s=new Set();for(let t=0;t<mask.length;t++)if(mask[t])s.add(t);return s;}
+function rdDeg(mask,t){const W=TL.W,i=t%W,j=(t-i)/W,set=null;let n=0;
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;if(!mask[nj*W+ni])continue;
+    if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;n++;}
+  return n;}
+function rdPruneBarbs(mask,protect,maxLen){const W=TL.W,H=TL.H,cap=maxLen==null?3:maxLen;let changed=1,guard=0;
+  while(changed&&guard++<8){changed=0;
+    for(let t=0;t<W*H;t++){if(!mask[t]||protect[t]||rdDeg(mask,t)!==1)continue;
+      const chain=[t];let a=t,prev=-1;
+      for(let s=0;s<cap+2;s++){const i=a%W,j=(a-i)/W;let nxt=-1;
+        for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const m=nj*W+ni;if(!mask[m]||m===prev)continue;if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;nxt=m;break;}
+        if(nxt<0)break;if(protect[nxt]||rdDeg(mask,nxt)>2){chain.length=0;break;}
+        prev=a;a=nxt;chain.push(a);if(rdDeg(mask,a)===1)break;}
+      if(chain.length&&chain.length<=cap&&chain.every(x=>!protect[x])){for(const x of chain)mask[x]=0;changed=1;}}}
+  return mask;}
+function rdStepLen(a,b){const W=TL.W;return ((a%W!==b%W)&&(Math.floor(a/W)!==Math.floor(b/W)))?Math.SQRT2:1;}
+function rdPathOn(mask,s,g,block){const W=TL.W,H=TL.H,N=W*H;if(s===g)return Object.assign([],{cost:0});if(!mask[s]||!mask[g])return null;
+  const G=new Float64Array(N),ST=new Int32Array(N),F=new Int32Array(N),seen=new Uint8Array(N),gen=1;ST.fill(0);
+  const Hpq=tlHeap();ST[s]=gen;G[s]=0;F[s]=-1;Hpq.push(0,s);let n=0;
+  const gi=g%W,gj=(g-gi)/W;
+  while(Hpq.size){const t=Hpq.pop();if(t===g)break;if(seen[t])continue;seen[t]=1;if(++n>N*2)return null;const i=t%W,j=(t-i)/W,gt=G[t];
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const m=nj*W+ni;if(!mask[m]||(block&&block.has(m)&&m!==g))continue;
+      if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;
+      const c=gt+rdStepLen(t,m);if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;const hi=Math.abs(ni-gi),hj=Math.abs(nj-gj);Hpq.push(c+Math.max(hi,hj)+(Math.SQRT2-1)*Math.min(hi,hj),m);}}}
+  if(ST[g]!==gen)return null;const p=[];for(let t=g;t!==s;t=F[t])p.push(t);p.reverse();p.cost=G[g];return p;}
+function rdPruneChords(mask,ratio){const set=rdSetOf(mask),edges=rdSkeleton(set).slice(),lim=ratio||1.3;
+  edges.sort((a,b)=>rdStepLen(b[0],b[1])-rdStepLen(a[0],a[1]));
+  // also prefer pruning longer chains later; first drop single-step chords that have a short alternate
+  let dropped=0;
+  for(const [a,b] of edges){if(!mask[a]||!mask[b])continue;
+    // temporarily break this one edge by a visiting block at... we can't block a vertex. Instead, run path forbidding the direct edge by a custom check.
+    // mark a fake: remove a from mask briefly? that would break all edges at a. Use a closed-edge set.
+    const L=rdStepLen(a,b);
+    const p=rdPathOn(mask,a,b,null);
+    // first find any path; then we need path without the direct edge. Walk: if the first step is b, it's the direct edge.
+    // Re-run with a special: remove b from neighbors of a by clearing a mid-dummy... easiest: temporarily clear a thinner trick: set mask at a 'cut' by removing one of them from adjacency only.
+    // Implement inline BFS that skips edge a-b.
+  }
+  // redo properly
+  dropped=0;
+  for(const [a,b] of edges){if(!mask[a]||!mask[b])continue;if(rdProtect(a)&&rdProtect(b)&&rdDeg(mask,a)<=2&&rdDeg(mask,b)<=2)continue;
+    const L=rdStepLen(a,b);
+    const p=rdPathAvoid(mask,a,b);
+    if(p&&p.cost<=L*lim+1e-6){// only drop the direct adjacency by carving a 'kink' — actually we need to remove tiles that exist only to serve this chord
+      // For a 1-step edge, we cannot delete a or b without breaking other connections. The edge exists because both tiles are 8-adjacent.
+      // To remove the edge when they are diagonal and cardinals also exist, that's already dropped in rdSkeleton.
+      // To remove a redundant *path*, we delete tiles unique to that edge — for a 1-step edge that's impossible unless the two tiles are only connected to each other.
+      // The useful case is a longer alternate: two tiles stay, but we shouldn't have an extra *tile chain* forming a second corridor.
+      // Handle this by deleting tiles that lie on this edge's exclusive chain... For 1-step graph edges, pruning means we accept the edge stays if tiles stay.
+      // So chord pruning should target tiles that form a nearly-parallel corridor, already handled by close+thin.
+      // For leftover long loops, delete intermediate tiles of the more expensive of two paths between the same junctions.
+      continue;}}
+  return mask;}
+function rdPathAvoid(mask,a,b){// shortest path a->b that does not use the direct a-b edge
+  const W=TL.W,H=TL.H,N=W*H,G=new Float64Array(N),ST=new Int32Array(N),F=new Int32Array(N),seen=new Uint8Array(N),gen=1;
+  const Hpq=tlHeap();ST[a]=gen;G[a]=0;F[a]=-1;Hpq.push(0,a);const gi=b%W,gj=(b-a%W?Math.floor(b/W):(b-a)/W);
+  const gj2=Math.floor(b/W);
+  while(Hpq.size){const t=Hpq.pop();if(t===b)break;if(seen[t])continue;seen[t]=1;const i=t%W,j=(t-i)/W,gt=G[t];
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=H)continue;const m=nj*W+ni;if(!mask[m])continue;
+      if((t===a&&m===b)||(t===b&&m===a))continue;
+      if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;
+      const c=gt+rdStepLen(t,m);if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;const hi=Math.abs(ni-(b%W)),hj=Math.abs(nj-gj2);Hpq.push(c+Math.max(hi,hj)+(Math.SQRT2-1)*Math.min(hi,hj),m);}}}
+  if(ST[b]!==gen)return null;const p=[];for(let t=b;t!==a;t=F[t])p.push(t);p.reverse();p.cost=G[b];return p;}
+function rdPruneLoops(mask,ratio){const set=rdSetOf(mask),edges=rdSkeleton(set),lim=ratio||1.3;
+  // group degree!=2 as junctions; a direct edge between two junctions (or along a degree-2 chain) is a corridor
+  const adj=new Map();for(const [a,b] of edges){(adj.get(a)||adj.set(a,[]).get(a)).push(b);(adj.get(b)||adj.set(b,[]).get(b)).push(a);}
+  const deg=t=>(adj.get(t)||[]).length;
+  const corridors=[];const used=new Set();
+  const walk=(s,n0)=>{const pts=[s];let a=s,b=n0;used.add(rdKey(a,b));let len=rdStepLen(a,b);
+    while(b!=null&&deg(b)===2){const nbs=adj.get(b).filter(x=>x!==a);if(nbs.length!==1)break;const c=nbs[0];if(used.has(rdKey(b,c)))break;used.add(rdKey(b,c));len+=rdStepLen(b,c);a=b;b=c;pts.push(a===s?b:b);}
+    // rewrite walk more clearly
+    return null;};
+  // clearer walk
+  for(const t of adj.keys())if(deg(t)!==2){
+    for(const n of adj.get(t)||[]){if(used.has(rdKey(t,n)))continue;
+      const pts=[t];let a=t,b=n,len=0;used.add(rdKey(a,b));len+=rdStepLen(a,b);pts.push(b);
+      while(deg(b)===2){const nbs=adj.get(b).filter(x=>x!==a);if(nbs.length!==1)break;const c=nbs[0];if(used.has(rdKey(b,c)))break;used.add(rdKey(b,c));len+=rdStepLen(b,c);a=b;b=c;pts.push(b);}
+      corridors.push({a:pts[0],b:pts[pts.length-1],pts,len,mid:pts.slice(1,-1)});}}
+  // leftover cycles (all deg 2)
+  for(const t of adj.keys())for(const n of adj.get(t)||[])if(!used.has(rdKey(t,n))){
+    const pts=[t];let a=t,b=n,len=0;used.add(rdKey(a,b));len+=rdStepLen(a,b);pts.push(b);
+    while(b!==t){const nbs=(adj.get(b)||[]).filter(x=>x!==a);if(!nbs.length)break;const c=nbs[0];if(used.has(rdKey(b,c))&&c!==t)break;used.add(rdKey(b,c));len+=rdStepLen(b,c);a=b;b=c;pts.push(b);if(pts.length>4000)break;}
+    corridors.push({a:pts[0],b:pts[pts.length-1],pts,len,mid:pts.slice(1,-1),cycle:1});}
+  const flow=rdTraffic(mask).flow;
+  const score=C=>{let s=0;for(const t of C.pts)s+=flow[t]||0;return s/Math.max(1,C.pts.length);};
+  corridors.sort((a,b)=>score(a)-score(b)||b.len-a.len);
+  for(const C of corridors){if(C.cycle){if(C.pts.some(t=>rdProtect(t)))continue;for(const t of C.mid)if(!rdProtect(t))mask[t]=0;continue;}
+    if(!C.mid.length)continue;
+    if(C.mid.some(t=>!mask[t]))continue;
+    const p=rdPathAvoidCorridor(mask,C);if(!p)continue;
+    const traf=score(C),loose=p.cost<=C.len*2.35+1e-6,tight=p.cost<=C.len*1.35+1e-6;
+    // drop a cheap mesh side whenever an alternate exists and is not enormous; always drop a near-duplicate
+    if(tight||(loose&&traf<18)){for(const t of C.mid)if(!rdProtect(t))mask[t]=0;}}
+  return mask;}
+function rdPathAvoidCorridor(mask,C){const block=new Set(C.mid);return rdPathOn(mask,C.a,C.b,block);}
+function rdNbsOn(mask,t){const W=TL.W,i=t%W,j=(t-i)/W,o=[];
+  for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;const m=nj*W+ni;if(!mask[m])continue;if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;o.push(m);}
+  return o;}
+function rdPruneMeshTiles(mask,protect){
+  const W=TL.W,H=TL.H,flow=(rdTraffic(mask).flow)||{};
+  const cand=[];for(let t=0;t<W*H;t++){if(!mask[t]||protect[t])continue;if(rdDeg(mask,t)<3)continue;cand.push(t);}
+  cand.sort((a,b)=>(flow[a]||0)-(flow[b]||0));
+  let dropped=0;
+  for(const t of cand){if(!mask[t])continue;const nbs=rdNbsOn(mask,t);if(nbs.length<3)continue;
+    const block=new Set([t]);let ok=1;
+    for(let i=0;i<nbs.length&&ok;i++)for(let j=i+1;j<nbs.length;j++){const p=rdPathOn(mask,nbs[i],nbs[j],block);
+      if(!p||p.cost>10){ok=0;break;}}
+    if(ok){mask[t]=0;dropped++;}}
+  return dropped;}
+function rdCollapseParallel(mask,protect){const W=TL.W,set=rdSetOf(mask),edges=rdSkeleton(set),flow=rdTraffic(mask).flow;
+  const uv=t=>({x:t%W,y:Math.floor(t/W)});
+  const pairs=[];
+  for(let i=0;i<edges.length;i++)for(let j=i+1;j<edges.length;j++){const [a,b]=edges[i],[c,d]=edges[j];
+    if(a===c||a===d||b===c||b===d)continue;
+    const A=uv(a),B=uv(b),C=uv(c),D=uv(d),vx=B.x-A.x,vy=B.y-A.y,wx=D.x-C.x,wy=D.y-C.y,vl=Math.hypot(vx,vy)||1,wl=Math.hypot(wx,wy)||1;
+    if(Math.abs((vx*wx+vy*wy)/(vl*wl))<0.92)continue;
+    const mx=(A.x+B.x)/2,my=(A.y+B.y)/2,nx=(C.x+D.x)/2,ny=(C.y+D.y)/2,dist=Math.hypot(mx-nx,my-ny);
+    const t1=((C.x-A.x)*vx+(C.y-A.y)*vy)/(vl*vl),t2=((D.x-A.x)*vx+(D.y-A.y)*vy)/(vl*vl);
+    const o=Math.max(0,Math.min(1,Math.max(t1,t2))-Math.max(0,Math.min(t1,t2)));
+    if(dist>0.4&&dist<=1.5&&o>0.3)pairs.push({a,b,c,d,dist,fa:(flow[a]||0)+(flow[b]||0),fb:(flow[c]||0)+(flow[d]||0)});}
+  pairs.sort((p,q)=>p.dist-q.dist);
+  let n=0;
+  for(const P of pairs){
+    const drop=P.fa<=P.fb?[P.a,P.b]:[P.c,P.d];
+    const keep=P.fa<=P.fb?[P.c,P.d]:[P.a,P.b];
+    for(const t of drop){if(!mask[t]||protect[t]||rdDeg(mask,t)>2)continue;
+      const nbs=rdNbsOn(mask,t);if(nbs.length!==2)continue;
+      const block=new Set([t]);const p=rdPathOn(mask,nbs[0],nbs[1],block);
+      if(p&&p.cost<=8){mask[t]=0;n++;}}}
+  return n;}
+function rdStraighten(mask,protect){const set=rdSetOf(mask),built=rdPolylines(set,()=>2),W=TL.W;
+  const used=new Map();for(const L of built.lines)for(const t of L.tiles)used.set(t,(used.get(t)||0)+1);
+  for(const L of built.lines){if(L.tiles.length<5)continue;
+    const pts=L.tiles.map(t=>({t,x:t%W,y:Math.floor(t/W)}));
+    const keep=rdDP(pts,0.85);
+    if(keep.length<2||keep.length>=pts.length-1)continue;
+    const neu=new Set();let ok=1;
+    for(let i=0;i<keep.length-1&&ok;i++){const a=keep[i],b=keep[i+1],p0=tlXY(a.t),p1=tlXY(b.t);
+      tlLine(p0.x,p0.y,p1.x,p1.y,t=>{if(!rdCanTile(t)&&TL.ter[t]!==TTW){ok=0;return;}neu.add(t);});}
+    if(!ok||!neu.size)continue;
+    for(const t of L.tiles){if(protect[t]||neu.has(t))continue;if((used.get(t)||0)>1)continue;mask[t]=0;used.set(t,(used.get(t)||1)-1);}
+    for(const t of neu){if(TL.ter[t]===TTW)continue;if(!rdCanTile(t))continue;mask[t]=1;}}
+  return mask;}
+function rdDP(pts,eps){if(pts.length<=2)return pts.slice();
+  let iMax=-1,dMax=0;const a=pts[0],b=pts[pts.length-1],dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
+  for(let i=1;i<pts.length-1;i++){const d=Math.abs(dy*(pts[i].x-a.x)-dx*(pts[i].y-a.y))/L;if(d>dMax){dMax=d;iMax=i;}}
+  if(dMax<=eps)return [a,b];
+  const L1=rdDP(pts.slice(0,iMax+1),eps),L2=rdDP(pts.slice(iMax),eps);
+  return L1.slice(0,-1).concat(L2);}
+function rdTraffic(mask){const W=TL.W,towns=[];for(const id in (TL.town||{})){const t=TL.town[id];if(t!=null&&mask[t])towns.push(t);}
+  const flow=Object.create(null);let max=0;
+  const N=W*TL.H,G=new Float64Array(N),F=new Int32Array(N),ST=new Int32Array(N),seen=new Uint8Array(N);
+  for(let s=0;s<towns.length;s++){const src=towns[s];ST.fill(0);seen.fill(0);const gen=1,Hpq=tlHeap();ST[src]=gen;G[src]=0;F[src]=-1;Hpq.push(0,src);
+    while(Hpq.size){const t=Hpq.pop();if(seen[t])continue;seen[t]=1;const i=t%W,j=(t-i)/W,gt=G[t];
+      for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=W||nj>=TL.H)continue;const m=nj*W+ni;if(!mask[m])continue;
+        if(di&&dj&&mask[j*W+(i+di)]&&mask[(j+dj)*W+i])continue;
+        const c=gt+rdStepLen(t,m);if(ST[m]!==gen||c<G[m]-1e-6){ST[m]=gen;G[m]=c;F[m]=t;Hpq.push(c,m);}}}
+    for(let k=s+1;k<towns.length;k++){const g=towns[k];if(ST[g]!==gen)continue;for(let t=g;t!==src;t=F[t]){flow[t]=(flow[t]||0)+1;if(flow[t]>max)max=flow[t];if(t===F[t])break;}}}
+  return {flow,max};}
+function rdBundle(){if(!CG||!tlEnsure())return null;const S=CG.rd||rdState();if(!S||S.bun)return S;
+  const n0=Object.values(S.b||{}).filter(v=>v===1).length;
+  const protect=new Uint8Array(TL.W*TL.H);for(let t=0;t<protect.length;t++)if(rdProtect(t))protect[t]=1;
+  let mask=rdMaskRoads();
+  // snapshot edges before
+  const e0=rdSkeleton(rdSetOf(mask)).length;
+  mask=rdClose(rdClose(mask));
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdThin(mask,protect);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdPruneBarbs(mask,protect,8);
+  rdPruneLoops(mask,1.35);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdPruneMeshTiles(mask,protect);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdThin(mask,protect);
+  rdPruneBarbs(mask,protect,8);
+  rdPruneLoops(mask,1.5);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdCollapseParallel(mask,protect);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  rdThin(mask,protect);
+  rdPruneBarbs(mask,protect,6);
+  rdStraighten(mask,protect);
+  for(let t=0;t<mask.length;t++)if(protect[t])mask[t]=1;
+  const traf=rdTraffic(mask);
+  // write back: drop finished tiles that are no longer on the skeleton (keep damaged if still present)
+  if(!S.tier)S.tier={};if(!S.b)S.b={};
+  for(const k of Object.keys(S.b)){const t=+k;if(S.b[t]===1&&!mask[t]&&!protect[t]){delete S.b[t];delete S.tier[t];}}
+  for(let t=0;t<mask.length;t++){if(!mask[t]||TL.ter[t]===TTW)continue;if(S.b[t]===3)continue;if(S.b[t]!==1){S.b[t]=1;S.tier[t]=S.tier[t]||2;}}
+  S.flow=traf.flow;S.bun=1;S.n0=n0;S.e0=e0;S.n1=Object.values(S.b).filter(v=>v===1).length;RD.maxFlow=traf.max||1;
+  rdInvalidate();
+  return S;}
+function rdEnsureBundle(){const S=CG&&CG.rd;if(!S)return;if(S.bun){if(S.flow)RD.maxFlow=Math.max(RD.maxFlow||1,...Object.values(S.flow),1);return;}rdBundle();}
+function rdBoost(t){const f=(CG&&CG.rd&&CG.rd.flow&&CG.rd.flow[t])||0,m=RD.maxFlow||1;return 1+1.2*Math.log(1+f)/Math.log(1+m);}
+function rdLineBoost(L){let s=0,n=0;for(const t of L.tiles){if(TL.ter[t]===TTW)continue;s+=rdBoost(t);n++;}return n?s/n:1;}
+function rdMesh(){const n=rdNet(),W=TL.W,S=TL.S,lines=n.lines,edges=n.edges||[];
+  const xy=t=>({t,x:(t%W+.5)*S,y:(Math.floor(t/W)+.5)*S});
+  function inter(a,b,c,d){const den=(d.y-c.y)*(b.x-a.x)-(d.x-c.x)*(b.y-a.y);if(Math.abs(den)<1e-6)return null;
+    const u=((d.x-c.x)*(a.y-c.y)-(d.y-c.y)*(a.x-c.x))/den,v=((b.x-a.x)*(a.y-c.y)-(b.y-a.x)*(a.x-c.x))/den;
+    if(u>0.08&&u<0.92&&v>0.08&&v<0.92)return 1;return null;}
+  let xings=0;const P=lines.map(L=>L.tiles.map(xy));
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const A=P[i],B=P[j];
+    for(let a=0;a<A.length-1;a++)for(let b=0;b<B.length-1;b++){
+      if(A[a].t===B[b].t||A[a].t===B[b+1].t||A[a+1].t===B[b].t||A[a+1].t===B[b+1].t)continue;
+      if(inter(A[a],A[a+1],B[b],B[b+1]))xings++;}}
+  let par=0;
+  const uv=t=>({x:t%W,y:Math.floor(t/W)});
+  const cors=lines.filter(L=>L.kind==='ok'&&L.tiles.length>=4).map(L=>{
+    const a=uv(L.tiles[0]),b=uv(L.tiles[L.tiles.length-1]),set=new Set(L.tiles);
+    return {a,b,set,len:L.tiles.length,tiles:L.tiles};});
+  for(let i=0;i<cors.length;i++)for(let j=i+1;j<cors.length;j++){const A=cors[i],B=cors[j];
+    if([...A.set].some(t=>B.set.has(t)))continue; // share a vertex / junction
+    const vx=A.b.x-A.a.x,vy=A.b.y-A.a.y,wx=B.b.x-B.a.x,wy=B.b.y-B.a.y,vl=Math.hypot(vx,vy)||1,wl=Math.hypot(wx,wy)||1;
+    if(Math.abs((vx*wx+vy*wy)/(vl*wl))<0.92)continue;
+    // min distance between tile centers
+    let dist=99,ol=0;
+    for(const t of A.tiles){const p=uv(t);for(const u of B.tiles){const q=uv(u),d=Math.hypot(p.x-q.x,p.y-q.y);if(d<dist)dist=d;if(d<=1.5)ol++;}}
+    if(dist>0.4&&dist<=1.5&&ol>=3)par++;}
+  return {nEdge:n.nEdge||edges.length,nLines:lines.length,xings,par,n:Object.values((CG.rd&&CG.rd.b)||{}).filter(v=>v===1).length,n0:CG.rd&&CG.rd.n0,e0:CG.rd&&CG.rd.e0,bun:CG.rd&&CG.rd.bun};}
+
 // ---------------------------------------------------------------- network graph: unique edges, no diagonal shortcuts, merged polylines
 function rdKey(a,b){return a<b?a+','+b:b+','+a;}
 function rdSkeleton(set){const W=TL.W,H=TL.H,edges=[],seen=new Set();
@@ -217,7 +461,7 @@ function rdLW(w,k){return Math.max(w,1.15/(k||1));}
 
 function rdStroke(q,pts,col,w,dash){if(pts.length<2)return;q.strokeStyle=col;q.lineWidth=w;q.setLineDash(dash||[]);rdCurve(q,pts);q.stroke();q.setLineDash([]);}
 function rdPaintLine(q,L,k){const wig=L.tier===1&&L.kind==='ok',pts=rdPts(L.tiles,wig);if(pts.length<2)return;
-  const px=w=>rdLW(w,k);
+  const bo=rdLineBoost(L),px=w=>rdLW(w*bo,k);
   if(L.kind==='job'){rdStroke(q,pts,'rgba(70,52,30,.22)',px(3.2));rdStroke(q,pts,'rgba(168,138,90,.55)',px(1.8),[5,5]);return;}
   if(L.kind==='dmg'){rdStroke(q,pts,'rgba(60,32,16,.45)',px(4.0),[6,7]);rdStroke(q,pts,'rgba(110,70,40,.7)',px(2.2),[4,8]);return;}
   if(L.tiles.every(t=>TL.ter[t]===TTW))return;
@@ -257,7 +501,7 @@ function rdPaintLine(q,L,k){const wig=L.tier===1&&L.kind==='ok',pts=rdPts(L.tile
 function rdPaint(q,x0,y0,w,h,k){if(!tlEnsure()||!RD.mask)return;const net=rdNet();
   q.save();q.scale(k,k);q.translate(-x0,-y0);q.lineCap='round';q.lineJoin='round';
   // draw lower tiers first so a paved artery sits cleanly on a trail join
-  const order=L=>L.kind==='job'?0:L.kind==='dmg'?1:L.tier;
+  const order=L=>L.kind==='job'?-1:L.kind==='dmg'?0:rdLineBoost(L);
   const lines=net.lines.slice().sort((a,b)=>order(a)-order(b));
   for(const L of lines)rdPaintLine(q,L,k);
   for(const L of net.jobs||[])rdPaintLine(q,L,k);
@@ -277,4 +521,4 @@ function rdDrawPreview(g){if(!RD.mode||!TL.ready||MODE!=='camp')return;const sc=
 {const old=drawMarch;drawMarch=function(g){const r=old.apply(this,arguments);try{rdDrawPreview(g);}catch(e){console.error('rd preview',e);}return r;};}
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{k+='|rd'+RD.ver+(RD.mode?'m'+RD.path.length+'h'+RD.hover:'');}catch(e){}return k;};}
 (function(){if(document.getElementById('rdCss'))return;const st=document.createElement('style');st.id='rdCss';st.textContent='#rdBar{box-shadow:0 6px 24px rgba(20,10,0,.4)}';document.head.appendChild(st);})();
-window.__rd={RD,rdState,rdOpen,rdTier,rdMul,rdPlan,rdGraph,rdSkeleton,rdMigrate,rdConfirm,rdPath,rdPick,rdMode,rdTick,rdDamage,rdRaidCut,rdTileCost,rdBaseCost,rdUpCost,rdSum,rdWhy,rdWorkTiles,rdJoin,rdMergeAt,V:RD.V};
+window.__rd={RD,rdState,rdOpen,rdTier,rdMul,rdPlan,rdGraph,rdMesh,rdSkeleton,rdMigrate,rdBundle,rdConfirm,rdPath,rdPick,rdMode,rdTick,rdDamage,rdRaidCut,rdTileCost,rdBaseCost,rdUpCost,rdSum,rdWhy,rdWorkTiles,rdJoin,rdMergeAt,V:RD.V};
