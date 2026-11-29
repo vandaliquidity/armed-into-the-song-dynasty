@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const {startServer,browserOptions}=require('./server.cjs');
-// v0.85 (t283) entering a village never shows old/fallback art that is then swapped: the scene stays behind a veil until every
+// v0.88 (t283) entering a village never shows old/fallback art that is then swapped: the scene stays behind a veil until every
 // asset it asked for has loaded and decoded, then fades in once. Cold cache + throttled network at 1440x900.
 (async()=>{const {server,url}=await startServer();let b;try{b=await chromium.launch(browserOptions());const ctx=await b.newContext({viewport:{width:1440,height:900}});const p=await ctx.newPage(),errors=[];await p.addInitScript(()=>{window.__noVeilWarm=1;});// no title warm-up: the hardest, everything-cold entry
  p.on('pageerror',e=>errors.push(e.stack));

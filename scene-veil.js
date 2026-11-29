@@ -1,5 +1,5 @@
 'use strict';
-// v0.85 (t283) scene veil. Entering a village/town (showCVil: new game, map -> town, back from a battle, warm or cold cache)
+// v0.88 (t283) scene veil. Entering a village/town (showCVil: new game, map -> town, back from a battle, warm or cold cache)
 // used to paint at once with whatever art was in memory - procedural fallback buildings, the old gate, md-tier sprites, the
 // hand-drawn warehouse - and then swap each piece as its image arrived (the "old image, then the new one overlays" jerk).
 // Now the scene runs behind a Song-styled veil while the game loop asks for everything it will draw (building layers, hi-tier

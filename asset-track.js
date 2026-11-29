@@ -1,5 +1,5 @@
 'use strict';
-// v0.85 (t283) asset tracker. Loaded first: every <img>/new Image() given an asset URL, and every fetch() of assets/, is counted
+// v0.88 (t283) asset tracker. Loaded first: every <img>/new Image() given an asset URL, and every fetch() of assets/, is counted
 // as pending until it has loaded AND decoded (or failed). scene-veil.js keeps a new scene behind a veil until nothing is
 // pending, so the first frame the player sees is already the final art - no fallback or low-tier image followed by a swap.
 window.ASSETS={pending:new Set(),tag:'',n:0,done:0,failed:0,last:0,log:[],lastDone:0,
