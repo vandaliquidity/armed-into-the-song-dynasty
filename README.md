@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.92 — Woodland of Qinghe
+
+Three woodland tracts sit within Qinghe's opening patrol area. The former fourteen-tile forest exclusion around Qinghe is reduced to its immediate precinct, and other settlements keep a smaller clearing, restoring continuous woodland belts. The existing starting timber camp now has trees to cut at its normal 20 timber per month, with more productive camps nearby for paid expansion and cart collection.
+
+Trees retain finite stocks, depletion and regrowth. Existing roads, town centres, developed resource sites, camp ownership and stores are preserved. Loading an older campaign adds the new woodland without refilling exhausted or partly logged stands; restarting creates fresh woods. Checks: `opening-woods.cjs`, `forest.cjs`, `tile-nodes.cjs` and `roads.cjs`.
+
 ### v0.91 — Service at the Gate
 
 The edict procession enters through the village's current south gate and receives the commission on its central street. Its camera fits the ceremony on desktop and phone, restores the previous view afterward, and waits for village artwork before advancing. The full proclamation remains readable in a scrollable text panel until acknowledgement; there is no automatic narration or read-aloud control.

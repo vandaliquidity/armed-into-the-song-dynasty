@@ -7,7 +7,7 @@
 // decorative field patches; grain *resource nodes* (屯田) are unchanged.
 const TFS=10;
 if(typeof TL_T!=='undefined'&&TL_T.length===10)TL_T.push({k:'forest',zh:'森林',en:'Forest',c:6,col:'rgba(62,88,44,.26)'});
-const FS={V:'t286',MAX:640,SPARSE:360,STUMP:120,GROW:24,GROW_CLEAR:12,YEAR:12,R:2};
+const FS={V:'t292',SEED:2,MAX:640,SPARSE:360,STUMP:120,GROW:24,GROW_CLEAR:12,YEAR:12,R:2};
 function fsInvalidate(){if(typeof MAPB!=='undefined'){MAPB.tiles.clear();MAPB.lo=null;}if(typeof MP!=='undefined')MP.ver++;if(typeof TLC!=='undefined')TLC.k='';if(TL)TL.ver=(TL.ver||1)+1;FS._lay=null;}
 function fsSetTer(t,ty){if(!TL||!TL.ter)return;TL.ter[t]=ty;if(TL.cost)TL.cost[t]=TL_T[ty].c;fsInvalidate();}
 function fsState(){if(!CG)return null;if(!CG.fs)CG.fs={v:1,wood:{},gone:{},cut:{},mo:0};return CG.fs;}
@@ -17,7 +17,7 @@ function fsStageName(st){return [['已伐尽','cleared'],['残桩','stumps'],['�
 function fsEll(cx,cy,rx,ry,f){const S=TL.S,i0=Math.floor((cx-rx)/S),i1=Math.floor((cx+rx)/S),j0=Math.floor((cy-ry)/S),j1=Math.floor((cy+ry)/S);
   for(let j=Math.max(0,j0);j<=Math.min(TL.H-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(TL.W-1,i1);i++){const x=(i+.5)*S,y=(j+.5)*S;if(((x-cx)/rx)**2+((y-cy)/ry)**2<=1)f(tlIdx(i,j));}}
 function fsCan(t){const r=TL.ter[t];return r===TPL||r===TST||r===THI;}
-function fsSeed(){if(!TL||!TL.ready||TL.fs)return;TL.fs=1;const W=TL.W,H=TL.H,N=W*H,want=new Uint8Array(N);
+function fsSeed(){if(!TL||!TL.ready||TL.fs>=FS.SEED)return;TL.fs=FS.SEED;const W=TL.W,H=TL.H,N=W*H,want=new Uint8Array(N);
   const blot=(lon,lat,rx,ry)=>{if(typeof cwp!=='function')return;const c=cwp(lon,lat);const S=TL.S;
     const i0=Math.floor((c.x-rx)/S),i1=Math.floor((c.x+rx)/S),j0=Math.floor((c.y-ry)/S),j1=Math.floor((c.y+ry)/S);
     for(let j=Math.max(0,j0);j<=Math.min(H-1,j1);j++)for(let i=Math.max(0,i0);i<=Math.min(W-1,i1);i++){const t=tlIdx(i,j);if(!fsCan(t))continue;
@@ -27,20 +27,28 @@ function fsSeed(){if(!TL||!TL.ready||TL.fs)return;TL.fs=1;const W=TL.W,H=TL.H,N=
   blot(106.18,35.55,220,160);blot(105.55,35.15,160,120);blot(106.55,35.25,170,130);
   blot(107.15,35.45,180,130);blot(105.85,36.35,240,180);blot(104.15,34.85,190,140);
   blot(103.7,36.45,200,160);blot(106.35,36.85,160,140);
+  // Village woods: three small tracts within Qinghe's initial patrol/cart reach.
+  // Keep their gaps open so timber access does not wall off the valley.
+  const home=tlXY(TL.town[HOME]),size=TL.S;
+  for(const [dx,dy,rx,ry]of[[-5,-4,3.5,2.5],[5,2,3,3],[-3,5,3.5,2.5]])fsEll(home.x+dx*size,home.y+dy*size,rx*size,ry*size,t=>{if(fsCan(t))want[t]=1;});
   // fill holes and drop isolated tiles so the stands read as woodland, not speckles
   const nbs=t=>{let n=0;const x=t%W,y=Math.floor(t/W);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<W&&b<H&&want[b*W+a])n++;}return n;};
   for(let k=0;k<2;k++)for(let t=0;t<N;t++)if(!want[t]&&fsCan(t)&&nbs(t)>=4)want[t]=1;
   for(let t=0;t<N;t++)if(want[t]&&nbs(t)<2)want[t]=0;
   const towns=Object.keys(TL.town||{}).map(id=>TL.town[id]).filter(t=>t!=null);
-  for(const q of towns){const r=q===TL.town[HOME]?14:3,x0=q%W,y0=Math.floor(q/W); // Qinghe's Wei-valley precinct stays open country
+  for(const q of towns){const r=q===TL.town[HOME]?2:1,x0=q%W,y0=Math.floor(q/W); // clear precincts, not whole logging districts
     for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=W||y>=H)continue;want[y*W+x]=0;}}
-  let n=0;for(let t=0;t<N;t++){if(!want[t]||!fsCan(t)||TL.tt.has(t))continue;TL.ter[t]=TFS;if(TL.cost)TL.cost[t]=TL_T[TFS].c;n++;}
-  TL.fsN=n;fsClearRoads();fsInvalidate();}
+  FS.seedTiles=Array.from({length:N},(_,t)=>t).filter(t=>want[t]||TL.ter[t]===TFS);
+  const saved=fsState(),occupied=new Set((CG?.tn?.nodes||[]).filter(n=>n.k!=='timber').map(n=>n.t));
+  for(const p of CG?.sn?.posts||[])occupied.add(p.t);
+  let n=0;for(let t=0;t<N;t++){if(!want[t]||!fsCan(t)||TL.tt.has(t)||occupied.has(t)||CG?.rd?.b?.[t]||saved?.gone?.[t]!=null||saved?.cut?.[t]!=null||saved?.wood?.[t]===0)continue;TL.ter[t]=TFS;if(TL.cost)TL.cost[t]=TL_T[TFS].c;n++;}
+  TL.fsN=n;FS.applied=null;fsClearRoads();fsInvalidate();}
 function fsApply(){const S=fsState();if(!S||!TL||!TL.ready)return;
-  if(!S.init){S.init=1;for(let t=0,N=TL.W*TL.H;t<N;t++){if(TL.ter[t]===TFS)S.wood[t]=Math.round(FS.MAX*(.75+.25*siH('fsw',t)));}}
-  for(const [k,w] of Object.entries(S.wood)){const t=+k;if(w<=0&&TL.ter[t]===TFS)fsSetTer(t,TPL);}
+  if(!S.init){TL.fsRd=0;const occupied=new Set((CG.tn?.nodes||[]).filter(n=>n.k!=='timber').map(n=>n.t));for(const t of FS.seedTiles||[])if(fsCan(t)&&!TL.tt.has(t)&&!CG.rd?.b?.[t]&&!occupied.has(t)){TL.ter[t]=TFS;TL.cost[t]=TL_T[TFS].c;}fsInvalidate();}
+  S.init=1;for(let t=0,N=TL.W*TL.H;t<N;t++){if(TL.ter[t]===TFS&&S.wood[t]==null)S.wood[t]=Math.round(FS.MAX*(.75+.25*siH('fsw',t)));}
+  for(const [k,w] of Object.entries(S.wood)){const t=+k;if(w<=0&&TL.ter[t]===TFS)fsSetTer(t,TPL);else if(w>0&&fsCan(t)&&!TL.tt.has(t)&&!CG.rd?.b?.[t])fsSetTer(t,TFS);}
   for(const k of Object.keys(S.gone||{})){const t=+k,w=S.wood[t]||0;if(w>0&&TL.ter[t]===TPL)fsSetTer(t,TFS);}
-  fsClearRoads();fsRoadCost();}
+  fsClearRoads();fsRoadCost();FS.applied=S;}
 function fsRoadCost(){if(typeof RD!=='undefined'&&RD.COST&&!RD.COST.forest)RD.COST.forest={silver:12,timber:12,stone:4,work:2};}
 function fsClearRoads(){
   // Official (migrated) roads keep their original ground: a forest tile under a finished
@@ -204,7 +212,7 @@ function fsPaint(q,x0,y0,w,h,k){if(!TL||!TL.ready)return;const S=TL.S;
 }
 function fsNote(t){if(!TL||!TL.ready)return '';if(TL.ter[t]!==TFS&&!(fsState()&&fsState().gone[t]!=null))return '';
   const st=fsStageOf(t),nm=fsStageName(st),w=fsWoodOf(t);return `${Ts(...nm)} · ${Ts('余材','wood left')} ${w}`;}
-{const old=tlBuild;tlBuild=function(){const was=TL.ready,r=old.apply(this,arguments);try{if(r){if(!TL.fs)fsSeed();fsApply();}}catch(e){console.error('fs seed',e);}return r;};}
+{const old=tlBuild;tlBuild=function(){const was=TL.ready,r=old.apply(this,arguments);try{if(r){if(TL.fs<FS.SEED||!TL.fs)fsSeed();fsApply();}}catch(e){console.error('fs seed',e);}return r;};}
 {const old=tlPaintBase;tlPaintBase=function(q,x0,y0,w,h,k){old.apply(this,arguments);try{fsPaint(q,x0,y0,w,h,k);}catch(e){console.error('fs paint',e);}};}
 if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const w=old.apply(this,arguments);try{const n=fsNote(t);if(n){const p=w.querySelector('.sw-p');if(p)p.insertAdjacentHTML('beforeend',`<br>${n}`);else w.appendChild(rsEl('div','sw-p',n));}}catch(e){}return w;};}
 if(typeof drawHover==='function'){const old=drawHover;drawHover=function(g){old.apply(this,arguments);try{if(!TL||!TL.ready||!MOUSE)return;const w=typeof s2c==='function'?s2c(MOUSE.x,MOUSE.y):null;if(!w)return;const t=tlOf(w.x,w.y),n=fsNote(t);if(!n)return;
@@ -212,6 +220,6 @@ if(typeof drawHover==='function'){const old=drawHover;drawHover=function(g){old.
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(TL&&TL.ver)k+='|fs'+TL.ver;}catch(e){}return k;};}
 if(window.__tl){window.__tl.tlBuild=tlBuild;window.__tl.tlPaintBase=tlPaintBase;window.__tl.tlTileCard=tlTileCard;window.__tl.TFS=TFS;}
 
-if(typeof campRefresh==='function'){const old=campRefresh;campRefresh=function(){const r=old.apply(this,arguments);try{fsClearRoads();}catch(e){}return r;};}
+if(typeof campRefresh==='function'){const old=campRefresh;campRefresh=function(){const r=old.apply(this,arguments);try{if(CG&&TL.ready){if(!TL.fs||TL.fs<FS.SEED)fsSeed();if(FS.applied!==CG.fs)fsApply();fsClearRoads();}}catch(e){console.error('fs refresh',e);}return r;};}
 window.__fs={FS,TFS,fsState,fsWood:fsWoodOf,fsStage:fsStageOf,fsStageName,fsHarvest,fsTimberMult,fsNearbyWood,fsMonth,fsSeed,fsApply,fsNote,fsSetTer,V:FS.V};
 fsRoadCost();
