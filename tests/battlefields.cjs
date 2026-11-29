@@ -16,19 +16,19 @@ const {startServer,browserOptions}=require('./server.cjs');
     CAMP.roster={...roster};const q={type:mission,terr:id,army:CG.armies[0].id};if(mission==='def'){const x={id:CG.xid++,from:'liulin',to:id,str:400,eta:0,paid:true};CG.xa.push(x);q.xa=x.id;}const s=battleSpec(q);
     B=newBattle(-1);B.skirm=s;B.members=s.members;B.eqMul=s.eqMul;B.N=s.N;uidN=1;CAMP.roster={...s.tro};SETUP.skirm();return B;
    }
-   function reachable(){
+   function reachable(allowGate){
     const u=B.squad[0],x=Math.floor(u.x/TS),y=Math.floor(u.y/TS),seen=new Set([y*B.W+x]),q=[[x,y]];
-    for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=ny*B.W+nx;if(inB(nx,ny)&&B.solid[k]===0&&!seen.has(k)){seen.add(k);q.push([nx,ny]);}}}
+    for(let i=0;i<q.length;i++){const [x,y]=q[i];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=ny*B.W+nx;if(!inB(nx,ny)||seen.has(k))continue;let walk=B.solid[k]===0;if(!walk&&allowGate){const s=structAt(nx,ny);if(s&&s.songSiege&&s.type==='gate'&&!s.dead)walk=true;}if(walk){seen.add(k);q.push([nx,ny]);}}}
     return B.frontier.points.every(p=>seen.has(Math.floor(p.y/TS)*B.W+Math.floor(p.x/TS)));
    }
    for(const [type,id] of [['farm','qinghe'],['market','qingshui'],['fort','majia'],['city','lingzhou'],['steppe','tiandu'],['crossing','jinsha'],['quarry','wangjia']]){
     build(id);ok(B.skirm.profile.type===type,type+' chooses its own battlefield');
-    ok(reachable(),type+' objectives reachable from deployment');
+    if(B.siegeDistrict){ok(!reachable(false),type+' walls block the interior until the gate is taken');ok(reachable(true),type+' objectives reachable through the gate');}else ok(reachable(false),type+' objectives reachable from deployment');
     const sig=Array.from(B.solid).join('');build(id);ok(Array.from(B.solid).join('')===sig,type+' terrain stable on revisits');
     maps.push({type,id,width:B.W,height:B.H,props:B.props.length,blocked:B.solid.reduce((a,b)=>a+(b?1:0),0),points:B.frontier.points.length});
    }
    ok(new Set(maps.map(x=>x.width+'|'+x.props+'|'+x.blocked)).size===7,'all seven map archetypes have distinct geometry');
-   for(const t of CL.terr){build(t.id);if(!reachable())throw Error('Inaccessible objective at '+t.id);}
+   for(const t of CL.terr){build(t.id);if(!reachable(!!B.siegeDistrict))throw Error('Inaccessible objective at '+t.id);}
    ok(true,'all 128 settlements have reachable assault objectives');
    build('qinghe');ok(!B.units.some(u=>u.team===1),'an empty garrison cannot generate minimum enemy figures');
    const p=B.frontier.points[0];

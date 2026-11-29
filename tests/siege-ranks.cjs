@@ -9,7 +9,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
  const slots=battleRankSlots(40,500,1500,-Math.PI/2);ok(slots.length===40&&new Set(slots.map(p=>p.x+','+p.y)).size===40,'movement orders provide a distinct standing position for every selected soldier');
  const u=own.find(u=>u.kind==='troop'&&!u.def.range);u.x=gate.x;u.y=(gate.ty+gate.h)*TS+20;u.vx=u.vy=0;const hp=gate.hp;ok(siegeOrder([u],gate),'a player can explicitly attack the gate');for(let i=0;i<3;i++)siegeStep(u,.6);ok(gate.hp<hp,'actual infantry attacks damage the gate');
  damageStruct(gate,gate.hp+1);ok(gate.dead&&passable(0,gate.tx+1,gate.ty),'breaking the gate opens a physical route');siegeStep(u,0);ok(u.ord.type==='hold','soldiers stop targeting a destroyed structure');
- build('qinghe','def');const friendly=B.siegeDistrict.frontGate;ok(passable(0,friendly.tx+1,friendly.ty)&&passable(2,friendly.tx+1,friendly.ty)&&!passable(1,friendly.tx+1,friendly.ty),'own soldiers and civilians can pass their gate while enemies must breach or flank');
+ build('qinghe','def');const friendly=B.siegeDistrict.frontGate;ok(passable(0,friendly.tx+1,friendly.ty)&&passable(2,friendly.tx+1,friendly.ty)&&!passable(1,friendly.tx+1,friendly.ty),'own soldiers and civilians can pass their gate while enemies must breach it');
  build('tiandu');ok(!B.siegeDistrict,'pasture encampments retain their own architecture');return out;});
  if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({checks,errors},null,2));
  }finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
