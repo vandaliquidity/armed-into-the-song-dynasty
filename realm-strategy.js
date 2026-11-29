@@ -45,11 +45,11 @@ function bdPow(us){let n=0;for(const u of us)n+=u.men*(UT[u.type]?.pow||1)*(1-(u
 function bdHere(id){const us=unitsAt(id);for(const a of CG.armies||[])if(a.loc===id&&(typeof tlArmyTile!=='function'||tlArmyTile(a)===TL.town[id]))us.push(...armyUnits(a));return [...new Map(us.map(u=>[u.id,u])).values()];}
 function bdDefPow(id){return bdPow(bdHere(id))*(typeof companionDefence==='function'?companionDefence(id):1);}
 function bdStr(b){return b.men*1.25;} // mountain palisades: one bandit behind his stockade is worth more than in the open
-function bdBase(b){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null;
- for(const id of ids){const units=bdHere(id),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id,pow,units};}
+function bdBase(b,only){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null;
+ for(const id of only?[]:ids){const units=bdHere(id),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id,pow,units};}
  if(typeof tlEnsure==='function'&&tlEnsure()){const d=bdDef(b.id),q=cwp(d.lon,d.lat),tile=tlOf(q.x,q.y),approaches=[];
  if(tlPass(tile))approaches.push(tile);else tlNb(tile,t=>{if(tlPass(t))approaches.push(t);});
- for(const a of CG.armies||[]){if(a.dest||a.tp||!armySupplied(a))continue;const at=tlArmyTile(a);if(Math.min(...approaches.map(t=>tlDt(at,t)))>2)continue;
+ for(const a of CG.armies||[]){if(only&&a.id!==only.id)continue;if(a.dest||a.tp||!armySupplied(a))continue;const at=tlArmyTile(a);if(Math.min(...approaches.map(t=>tlDt(at,t)))>2)continue;
  if(!approaches.some(t=>{const p=tlPath(at,t);return p&&p.cost<=TL.MP;}))continue;const units=armyUnits(a).filter(u=>u.men>0),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id:a.loc,army:a.id,pow,units};}}
  return best;}
 // raid target: the juiciest reachable village, Qinghe's own first (Song towns have walls and their own troops)
@@ -63,7 +63,7 @@ function bdTick(lines){const B=bdState();for(const b of B.list){const d=bdDef(b.
     const g=Math.min(s.st.grain||0,Math.round(b.men*.6)),sv=Math.min(tg===HOME?CAMP.res.silver:s.st.silver||0,Math.round(b.men*.15));s.st.grain=(s.st.grain||0)-g;if(tg===HOME)CAMP.res.silver-=sv;else s.st.silver=(s.st.silver||0)-sv;s.raided=true;b.raids++;b.men+=4;
     lines.push(['🔥',Ts(`${d.zh}劫掠${CT[tg].zh}：失粮${g}、银${sv}`,`${d.en} raided ${CT[tg].en}: lost ${g} grain and ${sv} silver`)]);}
   else if(s.own==='song'){s.prosp=Math.max(0,(s.prosp||0)-3);b.raids++;const k=sfOf(tg);if(k)lines.push(['🔥',Ts(`${d.zh}骚扰宋境${CT[tg].zh}（${SF_DEF[k].zh}辖）`,`${d.en} harried Song ${CT[tg].en} (${SF_DEF[k].en})`)]);}}}
-function bdSuppress(id){const b=bdGet(id),d=bdDef(id),base=b&&bdActive(b)&&bdBase(b);if(!base)return {ok:false,why:'nobase'};const us=(base.units||bdHere(base.id)).filter(u=>u.men>0),our=base.pow,their=bdStr(b);
+function bdSuppress(id,army){const b=bdGet(id),d=bdDef(id),base=b&&bdActive(b)&&bdBase(b,army);if(!base)return {ok:false,why:'nobase'};const us=(base.units||bdHere(base.id)).filter(u=>u.men>0),our=base.pow,their=bdStr(b);
   const roll=.85+((campaignMonth()*7+b.raids*3+b.men)%31)/100;const win=our*roll>their;const lossK=win?.12*their/Math.max(1,our):.22;
   let lost=0;for(const u of us){const l=Math.round(u.men*lossK);u.men=Math.max(5,u.men-l);lost+=l;}
   if(win){const loot=Math.round(b.men*.6+b.raids*10);CAMP.res.silver+=loot;b.men=0;b.cleared=0;const k=bdFaction(b);if(k)sfAdd(k,12,'bandit');if(CG.fac)CG.fac.gentry=clamp(CG.fac.gentry+4,0,100);
@@ -139,7 +139,7 @@ function rsDrawLayers(g){if(!CG)return;const L=rsLayer(),sc=iconScale(),B=bdStat
       const tx=`🪙${r.v}${r.mul&&r.mul!==1?` (×${r.mul.toFixed(2)})`:''}`;g.font=`bold ${Math.round(12*sc)}px sans-serif`;g.textAlign='center';g.lineWidth=3;g.strokeStyle='rgba(20,10,4,.9)';g.strokeText(tx,mx,my);g.fillStyle='#ffe7a0';g.fillText(tx,mx,my);}}
   for(const b of B.list){const q=bdScreen(b.id);if(q.x<-60||q.x>VW+60||q.y<-60||q.y>VH+60)continue;rsDrawFort(g,q.x,q.y,sc,b);}}
 {const old=drawMarch;drawMarch=function(g){const r=old.apply(this,arguments);try{rsDrawLayers(g);}catch(e){console.error(e);}return r;};}
-{const old=campPick;campPick=function(sx,sy){const sc=iconScale();if(CG)for(const b of bdState().list){const q=bdScreen(b.id);if(Math.hypot(q.x-sx,q.y+8*sc-sy)<18*sc)return {bd:b.id};}return old.apply(this,arguments);};}
+{const old=campPick;campPick=function(sx,sy){const sc=iconScale();if(CG)for(const b of bdState().list){const q=bdScreen(b.id);if(Math.abs(q.x-sx)<24*sc&&sy>q.y-34*sc&&sy<q.y+18*sc)return {bd:b.id};}return old.apply(this,arguments);};}
 // ---- panels
 function rsEl(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
 function rsBtn(zh,en,fn,dis){const b=btn(zh,en,()=>{if(dis)return;fn();},'sw-btn'+(dis?' dis':''));return b;}

@@ -146,9 +146,55 @@ if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(t
 {const old=campPick;campPick=function(sx,sy){const h=old.apply(this,arguments);if(h&&h.a)return h;try{const S=CG&&CG.rt;if(S&&TL.ready){const sc=iconScale();for(const b of S.bands){if(b.st==='dead'||b.st==='home'||!rtSeen(b.t))continue;const s=rtBandScr(b);if(Math.hypot(s.x-sx,s.y-sy)<20*sc)return {band:b.id};}}}catch(e){}return h;};}
 function rtBandCard(b){const T=RT_TR[b.tr],L=rtTgName(b.tg),w=rsEl('div','sw-band');let cost=0;for(let i=0;i<b.path.length;i++)cost+=tlStepCost(i?b.path[i-1]:b.t,b.path[i]);const mo=Math.max(1,rtEtaMonths(b));
   w.innerHTML=`<div class="sw-title">${T.ch} ${Ts(T.zh2,T.en2)} · ${b.men}${Ts('人','')}</div><div class="tip">${b.st==='back'?Ts('满载而归','Riding home with loot'):Ts(`目标：${L[0]}（约${mo}月可至）`,`Target: ${L[1]} (about ${mo} month${mo>1?'s':''} away)`)}<br>${Ts('部曲行至其路线两程之内即可截击。','A band of yours that comes within 2 tiles of its path this month intercepts it.')}</div>`;
-  for(const a of CG.armies||[]){if(!armyUnits(a).length)continue;const p=tlArmyPath(a,b.t);if(!p)continue;const e=rtsEtaTxt(rtsEta(a,p));const bt=btn(`⚔ ${armyName(a)}`,`⚔ ${armyName(a)}`,()=>{if(tlOrder(a,b.t,0)){cgLog('⚔',armyName(a)+' · '+Ts('出兵截击','rides out to intercept'));sfx('order');}CSEL={a:a.id};campUI();});bt.className+=' rtGo';bt.dataset.army=a.id;bt.style.cssText='display:block;text-align:left';bt.insertAdjacentHTML('beforeend',`<br><small>${Ts('出兵截击','ride out to intercept')} · ${Ts(e[0],e[1])}</small>`);w.appendChild(bt);}
+  for(const a of CG.armies||[]){if(!armyUnits(a).length)continue;const p=tlArmyPath(a,b.t);if(!p)continue;const e=rtsEtaTxt(rtsEta(a,p));const bt=btn(`⚔ ${armyName(a)}`,`⚔ ${armyName(a)}`,()=>{if(rtHuntOrder(a,{band:b.id})){cgLog('⚔',armyName(a)+' · '+Ts('出兵截击','rides out to intercept'));sfx('order');}CSEL={a:a.id};campUI();});bt.className+=' rtGo';bt.dataset.army=a.id;bt.style.cssText='display:block;text-align:left';bt.insertAdjacentHTML('beforeend',`<br><small>${Ts('出兵截击','ride out to intercept')} · ${Ts(e[0],e[1])}</small>`);w.appendChild(bt);}
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.band!=null&&CG&&CG.rt){const b=CG.rt.bands.find(x=>x.id===CSEL.band);if(b&&b.st!=='dead'){const w=rsEl('div');w.appendChild(rtBandCard(b));return w;}}return old.apply(this,arguments);};}
+// Explicit hostile orders share the normal tile march and existing combat owners.
+// Keep the target on tp itself: replacing/cancelling the route also ends pursuit.
+function rtHuntApproaches(t){const out=[];
+ if(tlPass(t)&&!tlBattleAt(t))out.push(t);else tlNb(t,n=>{if(tlPass(n)&&!tlBattleAt(n))out.push(n);});
+ return out;
+}
+function rtHuntGoal(h){
+ if(h.band!=null){const b=CG.rt?.bands.find(b=>b.id===h.band);return b&&b.st!=='dead'&&b.st!=='home'&&rtSeen(b.t)?rtHuntApproaches(b.t):null;}
+ const b=bdGet(h.bd);if(!b||!bdActive(b))return null;
+ const d=bdDef(b.id),q=cwp(d.lon,d.lat);return rtHuntApproaches(tlOf(q.x,q.y));
+}
+function rtHuntPath(a,h){const goal=rtHuntGoal(h);if(goal==null)return null;
+ const tiles=Array.isArray(goal)?goal:[goal];let best=null;
+ for(const t of tiles){const p=tlArmyPath(a,t);if(p&&(!best||p.cost<best.p.cost))best={t,p};}return best;
+}
+function rtHuntOrder(a,h){if(!CG||CG.phase>2||!a||!armyUnits(a).some(u=>u.men>0))return false;
+ const r=rtHuntPath(a,h);if(!r){cgLog('⚠',Ts('无法到达目标','No route to target'));return false;}
+ if(!tlOrder(a,r.t,0))return false;
+ a.tp=a.tp||{g:r.t,p:[],c:0};a.tp.hunt={...h};return true;
+}
+{const old=tlMarch;tlMarch=function(){const orders=[];
+ for(const a of CG.armies||[]){const h=a.tp?.hunt;if(!h)continue;
+  const r=rtHuntPath(a,h);if(!r||!armyUnits(a).some(u=>u.men>0)){a.tp=null;cgLog('⚠',armyName(a)+' · '+Ts('目标消失或道路不通，停止追击','target lost or route blocked; pursuit halted'));continue;}
+  a.tp={g:r.t,p:r.p.slice(),c:r.p.cost,hunt:h};orders.push({a,h,t:r.t});
+ }
+ const result=old.apply(this,arguments);
+ for(const {a,h,t} of orders){if(h.bd&&tlArmyTile(a)===t){a.tp=null;
+   const r=bdSuppress(h.bd,a);if(!r.ok)cgLog('⚠',armyName(a)+' · '+Ts('抵达山寨，等待补给后再进攻','at the camp; restore supply before attacking'));
+  }else if(!a.tp&&h.band!=null){a.tp={g:t,p:[],c:0,hunt:h};}
+ }
+ return result;
+};}
+{const old=campClick;campClick=function(x,y,button){if(CG&&CG.phase<=2){const h=campPick(x,y),as=rtsArmies();
+ if(h&&(h.band!=null||h.bd)&&button===2&&as.length){for(const a of as)rtHuntOrder(a,h);sfx('order');campUI();return;}
+ }return old.apply(this,arguments);};}
+{const old=bdPanel;bdPanel=function(id){const w=old.apply(this,arguments),b=bdGet(id);if(!b||!bdActive(b))return w;
+ for(const a of CG.armies||[]){if(!armyUnits(a).some(u=>u.men>0))continue;const r=rtHuntPath(a,{bd:id});if(!r)continue;
+ const e=rtsEtaTxt(rtsEta(a,r.p)),bt=btn(`⚔ ${armyName(a)} · 进攻`,`⚔ ${armyName(a)} · Attack`,()=>{if(rtHuntOrder(a,{bd:id})){CSEL={a:a.id};sfx('order');}campUI();});
+ bt.className+=' rtCampGo';bt.dataset.army=a.id;bt.insertAdjacentHTML('beforeend',`<br><small>${Ts(e[0],e[1])}</small>`);w.appendChild(bt);
+ }return w;
+};}
+{const old=selPanel;selPanel=function(){const w=old.apply(this,arguments),a=CG?.armies.find(a=>a.id===CSEL?.a),h=a?.tp?.hunt;
+ if(h){const name=h.bd?Ts(bdDef(h.bd).zh,bdDef(h.bd).en):Ts('游掠部队','raiding band');const row=rsEl('div','sw-row');
+ row.appendChild(rsEl('span','tip',Ts('追击：','Pursuing: ')+name));const b=btn('停止追击','Cancel pursuit',()=>{a.tp=null;tlSync(a);campUI();});b.className+=' rtCancel';row.appendChild(b);w.appendChild(row);}
+ return w;
+};}
 // Threat-layer legend: fog and raider paths
 if(typeof ML_LEG!=='undefined'&&typeof ML_LEG.threat==='function'){const old=ML_LEG.threat;ML_LEG.threat=function(){return old.apply(this,arguments)+`<span><i style="background:rgba(28,30,44,.55)"></i>${Ts('迷雾：营站、城邑、部曲视野之外不见敌踪','fog: raiders unseen beyond your towns, posts and bands')}</span><span><i style="background:#f05038"></i>${Ts('贼骑去路','raider path')}</span>`;};}
 window.__rt={RT,rtPlan,rtStep,rtLimits,rtEtaMonths,rtTakeCargo,rtDeliverCargo,RT_TR,rtState,rtSpawn,rtMonth,rtTargets,rtPick,rtVision,rtSeen,rtConvoys,rtIntercept,rtArrive,rtFogCanvas,rtBandCard,V:RT.V};

@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.97 — Bandit Pursuit
+
+Roaming raiders remain selectable over resource nodes; stronghold hit areas cover their stockade and flag. Click a band and choose a banner to intercept, or select banners and right-click a band or camp. Camp cards also offer banner Attack orders. Orders use real tile paths and monthly movement, track visible moving targets, survive saves and can be cancelled or replaced. Targets lost to fog, defeated or returned home end pursuit. Camp assaults resolve only after physical arrival with a supplied attacking banner, using that banner's soldiers. Camps sharing hostile settlement tiles use nearby passable approaches rather than accidentally ordering a city assault. Existing interception, casualties and one-time loot resolution remain authoritative.
+
+Checks: `bandit-orders.cjs`, `raid-tiles.cjs`, `realm-strategy.cjs` and `tile-nodes.cjs`; actual desktop selection/right-click/buttons, phone controls, save/load, monthly movement, cancellation, supply and duplicate-reward checks.
+
 ### v0.96 — Work Camps & Collection
 
 Resource-node cards distinguish production, control and collection. Unworked nodes explicitly require a work camp; the preview reflects current forest availability and Ma's local bonus. Collection shows whether a connected supply route, better roads or a free carriage is missing, with a direct carriage-management control when needed. Gold nodes now check their displayed higher construction cost before allowing payment.
