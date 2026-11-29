@@ -32,7 +32,8 @@ function spxBuild(S){const scene=townScene(S.id),G=scene.gate,far={x:G.x,y:Math.
   for(const h of (S.herds||[])){const n=clamp(Math.ceil(h.n/(h.kind==='cow'?4:7)),3,h.kind==='cow'?8:12);for(let i=0;i<n;i++)A.push({t:'herd',kind:h.kind,coat:h.coat||0,P:road,L:null,d:0,v:100+((i*37)%13),delay:(nc?nc*1.2+.6:0)+i*.35,lat:((i%3)-1)*18,ph:i*1.7,home:{x:pen.x+((i%4)-1.5)*30,y:pen.y+Math.floor(i/4)*22},x:0,y:0,f:-Math.PI/2,n:h.n/n,kindN:h.kind});
     A.push({t:'herder',sp:'vil_b',P:road,L:null,d:0,v:100,delay:(nc?nc*1.2+.6:0)+n*.35+.8,x:0,y:0,f:-Math.PI/2});}
   const tally={},target={};for(const l of loads)target[l.k]=(target[l.k]||0)+l.n;for(const h of (S.herds||[]))target[h.kind]=(target[h.kind]||0)+h.n;for(const k in target)tally[k]=0;
-  return {...S,scene,G,far,U,pile,pen,A,t:0,tally,shown:{...tally},target,pileN:0,piled:[],done:false,doneT:0,out};}
+  const piled=out?loads.map((l,i)=>({k:l.k,x:pile.x+((i%5)-2)*12,y:pile.y-Math.floor(i/5)*7})):[];
+  return {...S,scene,G,far,U,pile,pen,A,t:0,tally,shown:{...tally},target,pileN:0,piled,done:false,doneT:0,out};}
 // ---------------------------------------------------------------- the month's spoils queue (LOGI.scenes) now plays here
 function spxFrom(S){if(S.kind==='loot'){const sh=shipsOn().find(x=>x.id===S.sid);const g=sh?{...sh.goods}:SPX.goods[S.sid]?.goods;return g&&{id:S.id,dir:'out',goods:g,esc:1,title:[`攻克${CT[S.id].zh}：将士搬空仓廪，装车押回清河`,`${CT[S.id].en} taken: the stores are carried out to the carts for Qinghe`]};}
   if(S.kind==='unload'){const r=SPX.goods[S.sid];if(!r)return null;const herds=[];const g={...r.goods};if(g.horse){herds.push({kind:'horse',n:g.horse});delete g.horse;}
@@ -61,7 +62,7 @@ function spxTick(dt){const X=SPX.cur;if(!X)return;if(MODE!=='cvil'||CVIL.id!==X.
           if(!X.out){const l=c.loads.find(l=>!l.taken);if(!l){a.go=null;a.mv=0;a.f=angLerp(a.f,Math.PI/2,Math.min(1,dt*4));continue;}l.taken=1;a.job=l;a.go={P:[[a.x,a.y],[c.x+a.side*1.6,c.y+18]],L:null,d:0,next:'lift'};}
           else{const l=c.loads.find(l=>!l.taken);if(!l){a.mv=0;continue;}l.taken=1;a.job=l;a.go={P:[[a.x,a.y],[X.pile.x+(a.side>0?20:-20),X.pile.y+24]],L:null,d:0,next:'lift'};}}
         const g=a.go;g.d+=a.v*dt;const p=spxAt(g,g.d);const s=Math.hypot(p.x-a.x,p.y-a.y);a.mv=s>.2;if(a.mv){a.f=angLerp(a.f,p.f,Math.min(1,dt*9));a.ph=(a.ph||0)+s/26;}a.x=p.x;a.y=p.y;
-        if(p.end){if(g.next==='lift'){a.hold=a.job;a.lift=0;a.wait=.35;if(!X.out){c.load=Math.max(0,c.load-1);}else{X.pileN=Math.max(0,X.pileN-1);}
+        if(p.end){if(g.next==='lift'){a.hold=a.job;a.lift=0;a.wait=.35;if(!X.out){c.load=Math.max(0,c.load-1);}else{const i=X.piled.findIndex(p=>p.k===a.job.k);X.piled.splice(i<0?X.piled.length-1:i,1);}
             const to=X.out?{x:c.x+a.side*1.6,y:c.y+18}:{x:X.pile.x+(a.side>0?22:-22)+((X.piled.length%3)-1)*8,y:X.pile.y+26};a.go={P:[[a.x,a.y],...spxRoute({x:a.x,y:a.y},to).slice(1)],L:null,d:0,next:'drop'};}
           else if(g.next==='drop'){const l=a.hold;a.hold=null;a.wait=.3;a.go=null;if(X.out){c.load++;}else{X.piled.push({k:l.k,x:X.pile.x+((X.piled.length%5)-2)*12,y:X.pile.y-Math.floor(X.piled.length/5)*7});}X.tally[l.k]=(X.tally[l.k]||0)+l.n;}}
         continue;}}
@@ -83,10 +84,9 @@ function spxTick(dt){const X=SPX.cur;if(!X)return;if(MODE!=='cvil'||CVIL.id!==X.
 {const old=cvilFrame;cvilFrame=function(dt){try{spxTick(dt);}catch(e){console.error('spoils tick',e);sceneEnd(true);}return old.apply(this,arguments);};}
 // ---------------------------------------------------------------- drawing in the town scene (depth-sorted with it)
 function spxHerdSprite(g,a){if(a.kind==='horse'){if(typeof songAnimal==='function'&&songAnimal(g,'horse',a.x,a.y,a.f,a.mv?1+Math.floor(a.ph)%4:0,40))return;sprProp('animal',a.x,a.y,4,.55);return;}
-  if(typeof lvImg!=='function')return;const im=lvImg();if(!LV.ok)return;const fr=lvFrame(a.kind,a.coat,a.f,a.mv&&(Math.floor(a.ph*2)%2)?1:0),k=a.kind==='cow'?1.55:1.35;g.save();g.translate(a.x,a.y);if(fr.flip)g.scale(-1,1);g.drawImage(im,fr.sx,fr.sy,LV.fw,LV.fh,-LV.ax*k,-LV.ay*k,LV.fw*k,LV.fh*k);g.restore();}
+  if(typeof lvImg!=='function')return;const im=lvImg();if(!LV.ok)return;const fr=lvFrame(a.kind,a.coat,a.f,a.mv&&(Math.floor(a.ph*2)%2)?1:0),k=a.kind==='cow'?1.3:1.05;g.save();g.translate(a.x,a.y);if(fr.flip)g.scale(-1,1);g.drawImage(im,fr.sx,fr.sy,LV.fw,LV.fh,-LV.ax*k,-LV.ay*k,LV.fw*k,LV.fh*k);g.restore();}
 function spxDraw(add,g,scene){const X=SPX.cur;if(!X||scene.id!==X.id)return;SPX.draws=(SPX.draws||0)+1;
   add(X.pile.y-4,()=>{for(const p of X.piled)carryProp(g,p.k,p.x,p.y,.9);});
-  if(X.out&&X.pileN==null)X.pileN=0;
   for(const a of X.A){if(a.t==='cart'){if(a.gone||(!X.out&&X.t<a.delay))continue;add(a.y+20,()=>{sprUnit('oxcart',a.x,a.y+20,14,a.f,a.mv?1+Math.floor(a.ph)%4:0);const n=Math.min(6,a.load||0),bx=a.x-Math.cos(a.f)*18,by=a.y-Math.sin(a.f)*8;for(let j=0;j<n;j++){const l=a.loads[j]||a.loads[0];if(l)carryProp(g,l.k,bx+((j%3)-1)*7,by+2-Math.floor(j/3)*7,.55);}});continue;}
     if(a.t==='herd'){if(X.t<a.delay)continue;add(a.y,()=>spxHerdSprite(g,a));continue;}
     if(a.t==='herder'){if(X.t<a.delay)continue;add(a.y,()=>sprUnit(a.sp,a.x,a.y,9,a.f,a.mv?frontierWalkFrame(a.sp,a.ph):0,{civilianCarrier:true}));continue;}
