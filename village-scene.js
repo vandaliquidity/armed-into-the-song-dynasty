@@ -23,7 +23,7 @@ function townScene(id=CVIL.id){const key=townKey(id);if(TOWN.scene?.key===key)re
   x=at.x;y=at.y;reserved.push(rect);const record={k,x,y,w,h,door:{x,y:y-8},rect,model:'courtyard',built:false,...extra};records.push(record);byKey[k]=record;return record;
  }
  // Reserve every development's stable footprint, then show only real levels.
- const storeCount=Math.max(1,Math.min(3,s.bld.store||0));for(let i=0;i<3;i++)stock.push(place('store:'+i,280+i*350,360,290,145,{model:'store',built:i<(s.bld.store||0),goods:i<storeCount?TOWN_STORE_GROUPS.filter((g,j)=>j%storeCount===i).flat():[]}));
+ const storeCount=Math.max(1,Math.min(3,s.bld.store||0));for(let i=0;i<3;i++)stock.push(place('store:'+i,280+i*350,360,290,145,{model:'store',built:i===0&&(s.bld.store||0)>0,goods:i===0?TOWN_STORE_GROUPS.flat():[]}));// v0.79 (t277): one warehouse on store:0 holds every good (warehouse.js)
  const treasury=place('treasury',430,860,230,170,{model:'treasury',built:(s.bld.store||0)>0});
  const arm=place('armoury',850,890,220,160,{model:'armoury',built:(s.bld.yard||0)>0});
  const yard=place('yard',1000,1270,300,180,{model:'barracks',built:(s.bld.yard||0)>0});

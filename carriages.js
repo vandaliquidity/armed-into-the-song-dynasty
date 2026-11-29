@@ -88,16 +88,4 @@ function carPanel(){const C=carState(),w=rsEl('div','sw-card');w.id='carPanel';w
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.car&&CG&&CG.tn){const w=rsEl('div');w.appendChild(carPanel());return w;}return old.apply(this,arguments);};}
 window.__car={CAR,carState,carMax,carBuild,carBuildYard,carMonth,carReach,carStranded,carStrandedSum,carPanel,carFree,carTradeUsed,V:CAR.V};
-// ------------------------------------------------------------------ storehouse: smaller goods that stack up with quantity (the older pile style)
-// one item per 50 units (one per 100 past 750), laid as layered piles - 3 across, rising and narrowing - at ~60% of the
-// previous goods scale, so a full store reads as heaps rather than three big icons per good.
-const STK2={SC:.34,PER:50,MAX:18,DX:9.5,DY:5.8};
-function stkPilePlan(n){const out=[];let L=0,left=n;while(left>0&&L<8){const w=Math.max(1,3-Math.floor(L/2));const c=Math.min(w,left);for(let i=0;i<c;i++)out.push({x:(i-(c-1)/2)*STK2.DX+(L%2?STK2.DX*.25:0),y:-L*STK2.DY,L});left-=c;L++;}return out;}
-function stkCount(v){if(v<=0)return 0;const a=Math.ceil(Math.min(v,750)/STK2.PER),b=v>750?Math.ceil((v-750)/100):0;return Math.min(STK2.MAX,a+b);}
-townStocks=function(add,g,scene,s){for(const r of scene.stock){const goods=r.goods.filter(k=>s.st[k]>0);if(!goods.length)continue;
-  add(r.y-8,()=>{const per=Math.min(7,goods.length),rows=Math.ceil(goods.length/7),cw=Math.min(36,232/per),dy=rows>1?Math.min(30,62/(rows-1)):0;
-    goods.forEach((k,i)=>{const cx=r.x-(per-1)*cw/2+(i%7)*cw,cy=r.y-52-(rows-1-Math.floor(i/7))*dy;const P=stkPilePlan(stkCount(s.st[k]));
-      g.fillStyle='rgba(60,40,20,.16)';g.beginPath();g.ellipse(cx,cy+STK2.SC*18+2,13,3.5,0,0,TAU);g.fill();
-      for(const p of P)if(!songGoods(g,k,cx+p.x,cy+p.y,STK2.SC))sprProp('stk',cx+p.x,cy+p.y+8,0,.5);});});
-  CVIL.hot.push({r:[r.x-130,r.y-120,r.x+130,r.y+25],t:goods.map(k=>vcName(k)+' '+Math.floor(s.st[k])).join('\n')});}
- const arm=scene.byKey.armoury,kit=EQ.filter(k=>s.eq[k]>0);if(kit.length)add(arm.y-8,()=>kit.slice(0,12).forEach((k,i)=>songGoods(g,k,arm.x-80+i%4*45,arm.y-72+Math.floor(i/4)*23,.5,true)));};
+// (the storehouse drawing moved to warehouse.js in v0.79)

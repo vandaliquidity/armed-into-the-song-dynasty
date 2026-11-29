@@ -1,0 +1,167 @@
+'use strict';
+// v0.79 (t277) The storehouse becomes a plain pallet warehouse. The painted storehouse (forge, anvil, tool racks...) is
+// gone: the store plot holds open Song timber halls with nothing but wooden pallets, one good per pallet. Goods are drawn
+// as 2.5D unit blocks (sacks, log bundles, dressed stone, crates of ore/coal, tea bricks, bolts of cloth, hides...) that
+// stack like bricks: 3x3 per layer, up to 4 layers (36 blocks a pallet); one block = 50 units (WH.UPB). A good that
+// outgrows a pallet takes the next free one.
+// The stacks follow the ledger: whenever a town's stock of a good drops (workshops, trade, building costs, carriages
+// loading) a porter walks in, climbs to the pallet, lifts the top block off (top layer first, front row first) and carries
+// it away; whenever it rises (carriage and spoils arrivals, harvests) a porter brings a block in and sets it on top with a
+// small settle. The drawn count never lags the ledger by more than WH.LAG blocks per good (larger jumps snap the rest).
+// Layout by storehouse level: 0 = a few pallets in an open yard; 1 = two halls side by side; 2 = a second floor on both;
+// 3 = a third floor, the floors joined by stairs in the passage between the halls that porters climb.
+const WH={V:'t277',UPB:50,BPP:36,L:4,C:9,H:7,DP:4,SK:1.5,PT:3,FH:54,HW:133,PAW:33,WALKD:2,LAG:4,MAXJ:6,SPD:68,
+  towns:{},cache:new Map(),bcache:new Map(),lastT:null,stats:{dep:0,wd:0,snap:0}};
+const WH_EXCL=new Set(['silver','gold','horse','sheep','cow']);
+const WH_ORDER=(typeof TOWN_STORE_GROUPS!=='undefined'?TOWN_STORE_GROUPS.flat():[]);
+// ------------------------------------------------------------------ block looks (Song palette)
+const WH_K={grain:['sack','#c9a86a'],beans:['sack','#b39a64'],salt:['sack','#ebe6d8'],charcoal:['sack','#45403a'],nitre:['sack','#ddd8c6'],
+  timber:['logs','#8a6038'],stone:['block','#9c988d'],clay:['brick','#b06a48'],ore:['crate','#6a5444'],coal:['crate','#2b2927'],sulphur:['crate','#d2bc3c'],
+  copper:['ingot','#b8703a'],steel:['ingot','#8c949b'],gold:['ingot','#d6b040'],silver:['ingot','#d8d8d0'],tea:['tea','#5a3a22'],
+  hide:['fold','#9a6a40'],leather:['fold','#704426'],hemp:['roll','#c8b88a'],cloth:['roll','#6f8098'],silk:['roll','#b8484a'],paper:['ream','#efe8d4'],
+  blackpowder:['keg','#3a3430'],oil:['jar','#8a6a3a'],wine:['jar','#7a3a30'],herbs:['bundle','#6a8a4a'],ceramics:['crate','#dfe4e8'],cosmetics:['box','#a8343a'],
+  fish:['basket','#a8b0b4'],vegetables:['basket','#6e9a48'],fruit:['basket','#d8843a'],gear:['crate','#8a8a8a']};
+function whShade(hex,f){const n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255,c=v=>Math.max(0,Math.min(255,Math.round(f>1?v+(255-v)*(f-1):v*f)));return `rgb(${c(r)},${c(g)},${c(b)})`;}
+// draws one block with its front-bottom-left corner at (0, H+DP) in block units
+function whBlockPaint(x,k){const [st,col]=WH_K[k]||(typeof EQ!=='undefined'&&EQ.includes(k)?WH_K.gear:['crate','#8a7a5a']),C=WH.C-.6,H=WH.H-.4,D=WH.DP,S=WH.SK;
+  const front=()=>{x.beginPath();x.rect(0,D,C,H);},top=()=>{x.beginPath();x.moveTo(0,D);x.lineTo(C,D);x.lineTo(C+S,0);x.lineTo(S,0);x.closePath();},side=()=>{x.beginPath();x.moveTo(C,D);x.lineTo(C+S,0);x.lineTo(C+S,H);x.lineTo(C,D+H);x.closePath();};
+  const faces=(f,t,s)=>{x.fillStyle=f;front();x.fill();x.fillStyle=t;top();x.fill();x.fillStyle=s;side();x.fill();};const edge=()=>{x.strokeStyle='rgba(40,26,14,.55)';x.lineWidth=.22;front();x.stroke();top();x.stroke();side();x.stroke();};
+  const wood='#a07a4c';
+  if(st==='sack'){faces(whShade(col,1),whShade(col,1.12),whShade(col,.78));x.fillStyle=whShade(col,.86);x.beginPath();x.ellipse(C/2,D+H*.55,C*.42,H*.36,0,0,TAU);x.fill();x.fillStyle=whShade(col,1.08);x.beginPath();x.ellipse(C/2,D+H*.45,C*.34,H*.24,0,0,TAU);x.fill();
+    x.strokeStyle=whShade(col,.6);x.lineWidth=.3;x.beginPath();x.moveTo(C*.5+S*.5,D*.5-.2);x.lineTo(C*.5+S*.5,D*.5+.6);x.stroke();x.fillStyle='#7a5a2a';x.fillRect(C*.5+S*.5-.5,D*.45,1,.5);edge();return;}
+  if(st==='logs'){faces('#6e4a2a','#8a6038','#5a3c22');x.strokeStyle='rgba(50,30,14,.6)';x.lineWidth=.2;for(let i=1;i<3;i++){x.beginPath();x.moveTo(S*i/3,D*(1-i/3));x.lineTo(C+S*i/3,D*(1-i/3));x.stroke();}
+    for(let r=0;r<2;r++)for(let c=0;c<3;c++){const cx=C*(c+.5)/3,cy=D+H*(r+.5)/2,rr=Math.min(C/6,H/4)*.92;x.fillStyle='#d9b27a';x.beginPath();x.arc(cx,cy,rr,0,TAU);x.fill();x.strokeStyle='#9a6e3e';x.lineWidth=.18;x.beginPath();x.arc(cx,cy,rr*.55,0,TAU);x.stroke();x.beginPath();x.arc(cx,cy,rr,0,TAU);x.stroke();}
+    x.fillStyle='#4a3018';x.fillRect(C*.48,D,.5,H);edge();return;}
+  if(st==='block'||st==='brick'){faces(whShade(col,1),whShade(col,1.15),whShade(col,.75));x.strokeStyle=whShade(col,.62);x.lineWidth=.2;
+    if(st==='brick'){for(let r=1;r<3;r++){x.beginPath();x.moveTo(0,D+H*r/3);x.lineTo(C,D+H*r/3);x.stroke();}for(let r=0;r<3;r++){const o=r%2?C/4:C/2;x.beginPath();x.moveTo(o,D+H*r/3);x.lineTo(o,D+H*(r+1)/3);x.stroke();}}
+    else{for(let i=0;i<5;i++){x.fillStyle='rgba(60,56,50,.25)';x.fillRect(siH('whs',k,i)*C*.9,D+siH('whs2',k,i)*H*.9,.5,.3);}}edge();return;}
+  if(st==='crate'||st==='keg'||st==='jar'||st==='box'){const w=st==='box'?col:wood;faces(whShade(w,1),whShade(w,1.1),whShade(w,.74));x.strokeStyle='rgba(60,38,18,.7)';x.lineWidth=.25;for(let i=1;i<3;i++){x.beginPath();x.moveTo(0,D+H*i/3);x.lineTo(C,D+H*i/3);x.stroke();}
+    x.fillStyle=whShade(w,.7);x.fillRect(0,D,.7,H);x.fillRect(C-.7,D,.7,H);
+    if(st==='crate'){for(let i=0;i<7;i++){const u=siH('whc',k,i),v=siH('whv',k,i);x.fillStyle=whShade(col,.8+.4*siH('whw',k,i));x.beginPath();x.arc(S*v+C*(.15+.7*u),D*(1-v)+.3,.8,0,TAU);x.fill();}}
+    if(st==='jar'){for(let i=0;i<3;i++){x.fillStyle=whShade(col,1);x.beginPath();x.ellipse(C*(i+.5)/3+S*.5,D*.5,1.1,.7,0,0,TAU);x.fill();x.fillStyle='#e8dcc0';x.fillRect(C*(i+.5)/3+S*.5-.4,D*.5-.9,.8,.5);}}
+    if(st==='keg'){x.fillStyle='#a8302a';x.fillRect(C*.35,D+H*.35,C*.3,H*.3);}
+    if(st==='box'){x.fillStyle='#d8b050';x.fillRect(C*.42,D,.6,H);}edge();return;}
+  if(st==='tea'){faces(whShade(col,1),whShade(col,1.15),whShade(col,.75));x.fillStyle='#e6d9bc';x.fillRect(0,D+H*.3,C,H*.4);x.beginPath();x.moveTo(S*.5,D*.5-.3);x.lineTo(C+S*.5,D*.5-.3);x.lineTo(C+S*.5,D*.5+.5);x.lineTo(S*.5,D*.5+.5);x.fill();
+    x.fillStyle='#b0302a';x.fillRect(C*.4,D+H*.36,C*.2,H*.28);edge();return;}
+  if(st==='fold'||st==='ream'){faces(whShade(col,1),whShade(col,1.12),whShade(col,.78));x.strokeStyle=whShade(col,st==='ream'?.8:.6);x.lineWidth=.22;for(let i=1;i<6;i++){x.beginPath();x.moveTo(0,D+H*i/6);x.quadraticCurveTo(C*.5,D+H*i/6+(st==='fold'?.4:0),C,D+H*i/6);x.stroke();}
+    if(st==='ream'){x.fillStyle='#8a3028';x.fillRect(C*.46,D,.6,H);}edge();return;}
+  if(st==='roll'){faces(whShade(col,.9),whShade(col,1.1),whShade(col,.72));for(let r=0;r<2;r++)for(let c=0;c<3;c++){const cx=C*(c+.5)/3,cy=D+H*(r+.5)/2,rr=Math.min(C/6,H/4)*.92;x.fillStyle=whShade(col,1.2);x.beginPath();x.arc(cx,cy,rr,0,TAU);x.fill();x.fillStyle=whShade(col,.55);x.beginPath();x.arc(cx,cy,rr*.3,0,TAU);x.fill();}edge();return;}
+  if(st==='ingot'){faces(whShade(col,.85),whShade(col,1.15),whShade(col,.7));x.strokeStyle=whShade(col,.55);x.lineWidth=.22;for(let r=1;r<3;r++){x.beginPath();x.moveTo(0,D+H*r/3);x.lineTo(C,D+H*r/3);x.stroke();}for(let c=1;c<3;c++){x.beginPath();x.moveTo(C*c/3,D);x.lineTo(C*c/3,D+H);x.stroke();}
+    x.fillStyle='rgba(255,255,255,.35)';x.fillRect(S*.4,D*.4,C*.6,.4);edge();return;}
+  if(st==='basket'){faces('#b08a50','#c09a5c','#8a6a3a');x.strokeStyle='rgba(90,60,26,.7)';x.lineWidth=.18;for(let i=1;i<4;i++){x.beginPath();x.moveTo(0,D+H*i/4);x.lineTo(C,D+H*i/4);x.stroke();}
+    for(let i=0;i<6;i++){x.fillStyle=whShade(col,.85+.3*siH('whb',k,i));x.beginPath();x.arc(S*.5+C*(.18+.64*siH('whbx',k,i)),D*.5+(siH('whby',k,i)-.5)*D*.6,.9,0,TAU);x.fill();}edge();return;}
+  if(st==='bundle'){faces(whShade(col,.95),whShade(col,1.15),whShade(col,.72));x.strokeStyle=whShade(col,.6);x.lineWidth=.2;for(let i=1;i<6;i++){x.beginPath();x.moveTo(C*i/6,D);x.lineTo(C*i/6,D+H);x.stroke();}x.fillStyle='#c8a860';x.fillRect(0,D+H*.42,C,H*.16);edge();return;}
+  faces(whShade(col,1),whShade(col,1.12),whShade(col,.76));edge();}
+function whDev(g){const T=g.getTransform();return Math.max(.5,Math.min(8,Math.round(Math.hypot(T.a,T.b)*2)/2));}
+function whBlockSprite(k,S){const key=k+'|'+S;let c=WH.bcache.get(key);if(c)return c;const W=WH.C+WH.SK+1,Hh=WH.H+WH.DP+1;c=mkCanvas(Math.ceil(W*S),Math.ceil(Hh*S));const x=c.getContext('2d');x.scale(S,S);x.translate(.5,.5);whBlockPaint(x,k);WH.bcache.set(key,c);return c;}
+function whDrawBlock(g,k,X,Y,S){const c=whBlockSprite(k,S);g.drawImage(c,X-.5,Y-WH.H-WH.DP-.5,c.width/S,c.height/S);}
+// block slot i on a pallet: back row first, then front, layer by layer
+function whSlot(i){const L=Math.floor(i/9),j=i%9;return {L,r:2-Math.floor(j/3),c:j%3};}
+function whSlotXY(px,py,i){const s=whSlot(i);return {x:px+s.c*WH.C+s.r*WH.SK,y:py-s.r*WH.DP-WH.PT-s.L*WH.H};}
+// one pallet with n blocks, cached as a single image per (good, count, zoom)
+function whPalletPaint(x,k,n){const C=WH.C,D=WH.DP,S=WH.SK,W=3*C,PT=WH.PT;
+  // pallet: slatted deck with three runners
+  x.fillStyle='#7a5a34';x.fillRect(0,-PT,W,PT);x.fillStyle='#5a4024';for(const u of [0,.45,.92])x.fillRect(W*u-(u>.9?1.5:0),-PT,1.6,PT);
+  x.fillStyle='#b08a58';x.beginPath();x.moveTo(0,-PT);x.lineTo(W,-PT);x.lineTo(W+3*S,-PT-3*D);x.lineTo(3*S,-PT-3*D);x.closePath();x.fill();
+  x.strokeStyle='rgba(80,56,28,.6)';x.lineWidth=.25;for(let i=1;i<6;i++){x.beginPath();x.moveTo(S*3*i/6,-PT-3*D*i/6);x.lineTo(W+S*3*i/6,-PT-3*D*i/6);x.stroke();}
+  x.fillStyle='#8a6a40';x.beginPath();x.moveTo(W,-PT);x.lineTo(W+3*S,-PT-3*D);x.lineTo(W+3*S,-3*D);x.lineTo(W,0);x.closePath();x.fill();
+  const order=[];for(let i=0;i<n;i++)order.push(i);order.sort((a,b)=>{const A=whSlot(a),B=whSlot(b);return B.r-A.r||A.L-B.L||A.c-B.c;});
+  for(const i of order){const p=whSlotXY(0,0,i);x.save();x.translate(p.x,p.y-WH.H-WH.DP);whBlockPaint(x,k);x.restore();}}
+function whPallet(k,n,S){const key=k+'|'+n+'|'+S;let c=WH.cache.get(key);if(c)return c;if(WH.cache.size>260)WH.cache.clear();const W=3*WH.C+3*WH.SK+2,Hh=WH.PT+WH.L*WH.H+3*WH.DP+WH.DP+2;
+  c=mkCanvas(Math.ceil(W*S),Math.ceil(Hh*S));const x=c.getContext('2d');x.scale(S,S);x.translate(1,Hh-1);whPalletPaint(x,k,n);c._oy=Hh-1;WH.cache.set(key,c);return c;}
+// ------------------------------------------------------------------ layout
+function whLevel(s){return Math.max(0,Math.min(3,s.bld.store||0));}
+function whGeom(R,lv){const halls=lv===0?[R.x-WH.HW/2]:[R.x-145,R.x+12],floors=Math.max(1,lv-0)-(lv>=1?0:0),F=lv<=1?1:lv;const pal=[];
+  for(let f=0;f<F;f++)for(let h=0;h<halls.length;h++)for(let c=0;c<4;c++){const px=halls[h]+2+c*WH.PAW,yf=R.y-f*WH.FH;pal.push({i:pal.length,f,h,c,px:px+WH.WALKD*WH.SK,py:yf-WH.WALKD*WH.DP,sx:px+1.5*WH.C+WH.SK,sy:yf-3});}
+  return {R,lv,halls,F,pal,E:{x:R.x,y:R.y+24},stairX:[R.x-10,R.x+10]};}
+function whFloorY(G,f){return G.R.y-f*WH.FH;}
+function whPath(G,p,from){const P=[{x:from.x,y:from.y,f:-1}];const yb=G.R.y;
+  if(p.f===0){P.push({x:p.sx,y:yb+6,f:-1},{x:p.sx,y:p.sy,f:0});return P;}
+  P.push({x:G.stairX[0],y:yb+6,f:-1},{x:G.stairX[0],y:yb-3,f:0});let side=0;
+  for(let f=0;f<p.f;f++){side=1-side;P.push({x:G.stairX[side],y:whFloorY(G,f+1)-3,f:f+1});}
+  P.push({x:p.sx,y:p.sy,f:p.f});return P;}
+function whPathLen(P){let L=0;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);return L;}
+function whAt(P,d){let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b.x-a.x,b.y-a.y);if(acc+l>=d||i===P.length-1){const u=l?Math.min(1,Math.max(0,(d-acc)/l)):1;
+  const f=a.f===b.f?a.f:(a.f<0||b.f<0)?(a.y+(b.y-a.y)*u>G_WHY?-1:0):Math.min(a.f,b.f)+.5;return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,f,ang:Math.atan2(b.y-a.y,b.x-a.x),end:d>=acc+l&&i===P.length-1};}acc+=l;}const z=P[P.length-1];return {x:z.x,y:z.y,f:z.f,ang:-Math.PI/2,end:true};}
+let G_WHY=0;
+// ------------------------------------------------------------------ state per town and the ledger sync
+function whGoods(s){const out=[];for(const k in s.st){if(!(s.st[k]>0)||WH_EXCL.has(k)||(typeof EQ!=='undefined'&&EQ.includes(k)))continue;out.push(k);}const o=k=>{const i=WH_ORDER.indexOf(k);return i<0?999:i;};return out.sort((a,b)=>o(a)-o(b)||a.localeCompare(b));}
+function whPendingSpx(id){const X=typeof SPX!=='undefined'?SPX.cur:null;const o={};if(!X||X.id!==id||X.out||!X.target)return o;for(const k in X.target)o[k]=Math.max(0,(X.target[k]||0)-(X.tally[k]||0));return o;}
+function whTarget(s,id,k){const pend=whPendingSpx(id)[k]||0;const v=Math.max(0,(s.st[k]||0)-pend);return v>0?Math.ceil(v/WH.UPB-1e-9):0;}
+function whTown(id){return WH.towns[id]||null;}
+function whBuild(id,s,G){const T={id,lv:G.lv,G,P:G.pal.map(()=>null),jobs:[],over:{},nid:1};for(const k of whGoods(s))whFill(T,k,whTarget(s,id,k));WH.towns[id]=T;return T;}
+function whOf(T,k){return T.P.map((p,i)=>p&&p.k===k?i:-1).filter(i=>i>=0);}
+function whShown(T,k){let n=0;for(const p of T.P)if(p&&p.k===k)n+=p.n;return n;}
+function whFree(T){return T.P.findIndex(p=>!p);}
+// add n blocks of k straight onto pallets (filling the last pallet of k, then fresh ones); returns what did not fit
+function whFill(T,k,n){while(n>0){let i=whOf(T,k).find(i=>T.P[i].n<WH.BPP);if(i==null){i=whFree(T);if(i<0)break;T.P[i]={k,n:0};}const a=Math.min(n,WH.BPP-T.P[i].n);T.P[i].n+=a;n-=a;}T.over[k]=(T.over[k]||0)+n;return n;}
+function whTake(T,k,n){const L=whOf(T,k).reverse();for(const i of L){if(n<=0)break;const busy=T.jobs.some(j=>j.pi===i);const a=Math.min(n,T.P[i].n);T.P[i].n-=a;n-=a;if(!T.P[i].n&&!busy)T.P[i]=null;}return n;}
+function whCommitted(T,k){let n=whShown(T,k);for(const j of T.jobs){if(j.k!==k)continue;if(j.type==='in'&&!j.done)n++;if(j.type==='out'&&!j.picked)n--;}return n;}
+function whSync(T,s){const id=T.id,ks=new Set([...whGoods(s),...T.P.filter(Boolean).map(p=>p.k),...T.jobs.map(j=>j.k)]);
+  for(const k of ks){T.over[k]=0;let tgt=whTarget(s,id,k);const cap=(whOf(T,k).length+T.P.filter(p=>!p).length)*WH.BPP;if(tgt>cap){T.over[k]=tgt-cap;tgt=cap;}
+    let diff=tgt-whCommitted(T,k);
+    if(Math.abs(diff)>WH.LAG){const sn=diff-Math.sign(diff)*WH.LAG;if(sn>0)whFill(T,k,sn);else whTake(T,k,-sn);WH.stats.snap+=Math.abs(sn);diff-=sn;}
+    while(diff!==0&&T.jobs.length<WH.MAXJ){const j=diff>0?whSpawnIn(T,k):whSpawnOut(T,k);if(!j)break;diff+=diff>0?-1:1;}}
+  for(let i=0;i<T.P.length;i++){const p=T.P[i];if(p&&!p.n&&!T.jobs.some(j=>j.pi===i))T.P[i]=null;}}
+function whEntry(T){const X=typeof SPX!=='undefined'?SPX.cur:null;if(X&&X.id===T.id&&!X.out&&X.pile)return {x:X.pile.x,y:X.pile.y+20};return T.G.E;}
+function whSpawnIn(T,k){let i=whOf(T,k).find(i=>T.P[i].n+T.jobs.filter(j=>j.pi===i&&j.type==='in').length<WH.BPP);if(i==null){i=whFree(T);if(i<0)return null;T.P[i]={k,n:0};}
+  if(T.jobs.filter(j=>j.pi===i).length>=2)return null;const p=T.G.pal[i],e=whEntry(T),off=(T.nid%3-1)*6;const P=whPath(T.G,{...p,sx:p.sx+off},{x:e.x+off,y:e.y});
+  const j={id:T.nid++,type:'in',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:true,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
+function whSpawnOut(T,k){const L=whOf(T,k).filter(i=>T.P[i].n-T.jobs.filter(j=>j.pi===i&&j.type==='out'&&!j.picked).length>0);if(!L.length)return null;const i=L[L.length-1];
+  if(T.jobs.filter(j=>j.pi===i).length>=2)return null;const p=T.G.pal[i],e=T.G.E,off=(T.nid%3-1)*6;const P=whPath(T.G,{...p,sx:p.sx+off},{x:e.x+off,y:e.y});
+  const j={id:T.nid++,type:'out',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:false,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
+function whStep(T,dt){G_WHY=T.G.R.y+4;for(const j of T.jobs){
+    if(j.st==='walk'||j.st==='back'){const dir=j.st==='walk'?1:-1;const step=WH.SPD*dt;j.d=Math.max(0,Math.min(j.L,j.d+step*dir));const q=whAt(j.P,j.d);j.x=q.x;j.y=q.y;j.f=q.f;j.ang=dir>0?q.ang:q.ang+Math.PI;j.ph+=step/18;j.mv=true;
+      if(dir>0&&j.d>=j.L){j.st='act';j.t=0;j.mv=false;j.ang=-Math.PI/2;
+        if(j.type==='out'){const pl=T.P[j.pi];if(pl&&pl.n>0&&pl.k===j.k){j.from=whSlotXY(T.G.pal[j.pi].px,T.G.pal[j.pi].py,pl.n-1);pl.n--;j.picked=true;j.hold=true;WH.stats.wd++;}else{j.picked=true;j.empty=true;j.st='back';}}
+        else{const pl=T.P[j.pi]||(T.P[j.pi]={k:j.k,n:0});j.to=whSlotXY(T.G.pal[j.pi].px,T.G.pal[j.pi].py,Math.min(WH.BPP-1,pl.n));}}
+      if(dir<0&&j.d<=0)j.gone=true;}
+    else if(j.st==='act'){j.t+=dt;const dur=j.type==='out'?.45:.6;if(j.t>=dur){if(j.type==='in'){const pl=T.P[j.pi]||(T.P[j.pi]={k:j.k,n:0});if(pl.n<WH.BPP)pl.n++;else whFill(T,j.k,1);j.done=true;j.hold=false;WH.stats.dep++;}j.st='back';}}}
+  T.jobs=T.jobs.filter(j=>!j.gone);}
+// ------------------------------------------------------------------ drawing
+function whCarryXY(j){const h=typeof songCarryAnchor==='function'?songCarryAnchor(j.sp,j.x,j.y,j.ang):null;const bob=j.mv?Math.sin(j.ph*Math.PI)*1.2:0;return {x:(h?h.x:j.x)-WH.C/2,y:(h?h.y:j.y-20)+bob+2};}
+function whDrawWorker(g,j,S){const fr=j.mv?frontierWalkFrame(j.sp,j.ph):0;let blk=null;
+  if(j.st==='act'){const hand=whCarryXY(j);const dur=j.type==='out'?.45:.6;let u=Math.min(1,j.t/(j.type==='out'?dur:dur*.75));
+    if(j.type==='out'&&j.from){const a=j.from,b=hand;blk={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u-Math.sin(Math.PI*u)*7};}
+    else if(j.type==='in'&&j.to){const a=hand,b=j.to;const settle=j.t>dur*.75?Math.sin((j.t-dur*.75)/(dur*.25)*Math.PI)*1.2:0;blk={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u-Math.sin(Math.PI*u)*7-settle};}}
+  else if(j.hold)blk=whCarryXY(j);
+  sprUnit(j.sp,j.x,j.y,9,j.ang,fr,{civilianCarrier:true});if(blk)whDrawBlock(g,j.k,blk.x,blk.y,S);}
+function whPoly(g,pts,fill){g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(const p of pts.slice(1))g.lineTo(p[0],p[1]);g.closePath();g.fillStyle=fill;g.fill();}
+function whDrawFloor(g,G,f,x0,x1,open){const y=whFloorY(G,f),D=5.5*WH.DP,S=5.5*WH.SK;
+  if(f===0){whPoly(g,[[x0-2,y+5],[x1+2,y+5],[x1+2,y],[x0-2,y]],open?'rgba(120,100,70,.25)':'#8f8a7c');whPoly(g,[[x0-2,y],[x1+2,y],[x1+2+S,y-D],[x0-2+S,y-D]],open?'rgba(150,126,86,.35)':'#b9a47c');
+    if(!open){g.strokeStyle='rgba(90,70,40,.35)';g.lineWidth=.4;for(let i=1;i<5;i++){g.beginPath();g.moveTo(x0+S*i/5,y-D*i/5);g.lineTo(x1+S*i/5,y-D*i/5);g.stroke();}}return;}
+  whPoly(g,[[x0-2,y+4],[x1+2,y+4],[x1+2,y],[x0-2,y]],'#5e4026');whPoly(g,[[x0-2,y],[x1+2,y],[x1+2+S,y-D],[x0-2+S,y-D]],'#a8875a');
+  g.strokeStyle='rgba(80,56,30,.45)';g.lineWidth=.4;for(let i=1;i<5;i++){g.beginPath();g.moveTo(x0+S*i/5,y-D*i/5);g.lineTo(x1+S*i/5,y-D*i/5);g.stroke();}}
+function whDrawWall(g,G,f,x0,x1){const y=whFloorY(G,f),D=5.5*WH.DP,S=5.5*WH.SK,top=y-WH.FH+4;g.fillStyle='#c9b48a';g.fillRect(x0+S,top,x1-x0,y-D-top);g.strokeStyle='rgba(110,80,44,.35)';g.lineWidth=.5;
+  for(let x=x0+S+7;x<x1+S;x+=7){g.beginPath();g.moveTo(x,top);g.lineTo(x,y-D);g.stroke();}g.fillStyle='#6a4a2a';g.fillRect(x0+S,top,x1-x0,2.2);g.fillRect(x0+S,y-D-1.5,x1-x0,1.5);}
+function whDrawStairs(g,G,f){const a=f%2===0?0:1,x0=G.stairX[a],x1=G.stairX[1-a],y0=whFloorY(G,f)-3,y1=whFloorY(G,f+1)-3,n=9;
+  g.strokeStyle='#4e3420';g.lineWidth=1.6;g.beginPath();g.moveTo(x0-4,y0+2);g.lineTo(x1-4,y1+2);g.moveTo(x0+4,y0+2);g.lineTo(x1+4,y1+2);g.stroke();
+  for(let i=0;i<=n;i++){const u=i/n,x=x0+(x1-x0)*u,y=y0+(y1-y0)*u;g.fillStyle=i%2?'#a8875a':'#9a7a4e';g.fillRect(x-4.5,y-1,9,2);}
+  g.strokeStyle='#5e4026';g.lineWidth=.8;g.beginPath();g.moveTo(x0-4,y0-8);g.lineTo(x1-4,y1-8);g.stroke();}
+function whDrawRoof(g,G,x0,x1){const y=whFloorY(G,G.F)+2,D=5.5*WH.DP,S=5.5*WH.SK;whPoly(g,[[x0-7,y+3],[x1+7,y+3],[x1+9,y-2],[x0-9,y-2]],'#4c4a46');
+  whPoly(g,[[x0-9,y-2],[x1+9,y-2],[x1+9+S,y-2-D],[x0-9+S,y-2-D]],'#6c6a64');g.strokeStyle='rgba(30,30,28,.5)';g.lineWidth=.5;for(let x=x0-6;x<x1+8;x+=4){g.beginPath();g.moveTo(x,y-2);g.lineTo(x+S,y-2-D);g.stroke();}
+  g.strokeStyle='#3a3834';g.lineWidth=1.4;g.beginPath();g.moveTo(x0-9+S,y-2-D);g.lineTo(x1+9+S,y-2-D);g.stroke();
+  g.fillStyle='#3a3834';for(const xe of [x0-10,x1+10]){g.beginPath();g.moveTo(xe,y+3);g.quadraticCurveTo(xe+(xe<x0?-3:3),y-1,xe+(xe<x0?-4:4),y-5);g.lineTo(xe+(xe<x0?1:-1),y-1);g.fill();}}
+function whDrawPosts(g,G,x0,x1){const yt=whFloorY(G,G.F)+2,yb=G.R.y+4;g.fillStyle='#5a3a22';for(const x of [x0-2,x1-1])g.fillRect(x,yt,3,yb-yt);g.fillStyle='rgba(255,230,180,.18)';for(const x of [x0-2,x1-1])g.fillRect(x,yt,1,yb-yt);}
+function whDrawRail(g,G,f,x0,x1){if(f===0)return;const y=whFloorY(G,f);g.strokeStyle='#5e4026';g.lineWidth=.6;g.beginPath();g.moveTo(x0,y-4.5);g.lineTo(x1,y-4.5);g.stroke();for(let x=x0;x<=x1;x+=WH.PAW){g.fillStyle='#5e4026';g.fillRect(x-.4,y-4.5,.8,4.5);}}
+function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const id=scene.id,lv=whLevel(s),G=whGeom(R,lv);let T=whTown(id);
+  if(!T||T.lv!==lv||T.G.R.x!==R.x||T.G.R.y!==R.y)T=whBuild(id,s,G);
+  const t=CVIL.t||0,dt=WH.lastT==null?0:Math.max(0,Math.min(.1,t-WH.lastT));WH.lastT=t;
+  const X=typeof SPX!=='undefined'?SPX.cur:null;if(X&&X.id===id&&!X.out&&X.piled)X.piled.length=0;// spoils loads go straight onto the pallets
+  whSync(T,s);whStep(T,dt);
+  add(R.y+6,()=>{const S=whDev(g),open=lv===0,hx=G.halls;
+    for(let f=0;f<G.F;f++){
+      for(const x0 of hx){if(!open)whDrawWall(g,G,f,x0,x0+WH.HW);whDrawFloor(g,G,f,x0,x0+WH.HW,open);}
+      if(f>0&&hx.length>1)whDrawFloor(g,G,f,hx[0]+WH.HW,hx[1],false);
+      for(const p of G.pal){if(p.f!==f)continue;const pl=T.P[p.i];if(!pl)continue;const c=whPallet(pl.k,pl.n,S);g.drawImage(c,p.px-1,p.py-c._oy,c.width/S,c.height/S);}
+      for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);
+      if(f<G.F-1&&hx.length>1){whDrawStairs(g,G,f);for(const j of T.jobs)if(j.f===f+.5)whDrawWorker(g,j,S);}
+      for(const x0 of hx)whDrawRail(g,G,f,x0,x0+WH.HW);}
+    if(!open){for(const x0 of hx){whDrawRoof(g,G,x0,x0+WH.HW);whDrawPosts(g,G,x0,x0+WH.HW);}
+      if(R.construction&&lv<3){const yt=whFloorY(G,G.F)-2;g.strokeStyle='rgba(120,96,50,.8)';g.lineWidth=1;for(const x0 of hx){for(const x of [x0,x0+WH.HW/2,x0+WH.HW]){g.beginPath();g.moveTo(x,yt);g.lineTo(x,yt-WH.FH);g.stroke();}g.beginPath();g.moveTo(x0,yt-WH.FH*.5);g.lineTo(x0+WH.HW,yt-WH.FH*.5);g.stroke();}}}});
+  for(const j of T.jobs)if(j.f===-1)add(j.y,()=>whDrawWorker(g,j,whDev(g)));
+  for(const p of G.pal){const pl=T.P[p.i];if(!pl)continue;const v=Math.floor(s.st[pl.k]||0);CVIL.hot.push({r:[p.px-2,p.py-WH.PT-WH.L*WH.H-3*WH.DP,p.px+3*WH.C+3*WH.SK,p.py+2],t:`${vcName(pl.k)} ${v}\n${pl.n} ${Ts('垛','blocks')} × ${WH.UPB}${T.over[pl.k]?` · ${Ts('仓满','store full')} +${T.over[pl.k]}`:''}`});}
+  CVIL.hot.push({r:[R.x-150,R.y-WH.FH*G.F-20,R.x+150,R.y+12],t:`${Ts('仓廒','Storehouse')} · ${Ts(['露天货场','两座仓房','两层仓楼','三层仓楼'][lv],['open yard','two halls','two floors','three floors'][lv])}\n${Ts('每垛','one block =')} ${WH.UPB} · ${Ts('每托盘','per pallet')} ${WH.BPP}`});}
+townStocks=function(add,g,scene,s){whDraw(add,g,scene,s);const arm=scene.byKey.armoury,kit=EQ.filter(k=>s.eq[k]>0);if(arm&&kit.length)add(arm.y-8,()=>kit.slice(0,12).forEach((k,i)=>songGoods(g,k,arm.x-80+i%4*45,arm.y-72+Math.floor(i/4)*23,.5,true)));};
+{const old=townBuilding;townBuilding=function(add,g,r,s,t){if(r.model==='store')return;return old.apply(this,arguments);};}
+window.__wh={WH,whTown,whShown,whTarget,whGeom,whLevel,whBuild,whSync,whStep,whSlot,whBlockSprite,whPallet,V:WH.V};

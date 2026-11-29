@@ -44,6 +44,6 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   ok(S2.car.yard===1&&S2.car.n>=2,'Old saves get a cart yard and carriages');
   saveGame();const before=JSON.stringify(CG.tn.nodes.length);CAMP=loadGame();campLoad();ok(JSON.stringify(CG.tn.nodes.length)===before,'Tile nodes survive save and load');
   // storehouse stacking
-  ok(stkCount(49)===1&&stkCount(500)===10&&stkCount(99999)===18,'Storehouse piles grow one item per 50 units, capped');
+  ok(__wh.WH.UPB===50,'Storehouse blocks hold 50 units each (t277: warehouse.js replaced the piles)');
   return out;});
  if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({checks,errors},null,1));}finally{await b?.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});
