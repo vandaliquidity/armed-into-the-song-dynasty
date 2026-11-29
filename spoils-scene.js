@@ -36,7 +36,8 @@ function spxBuild(S){const scene=townScene(S.id),G=scene.gate,far={x:G.x,y:Math.
   return {...S,scene,G,far,U,pile,pen,A,t:0,tally,shown:{...tally},target,pileN:0,piled,done:false,doneT:0,out};}
 // ---------------------------------------------------------------- the month's spoils queue (LOGI.scenes) now plays here
 function spxFrom(S){if(S.kind==='loot'){const sh=shipsOn().find(x=>x.id===S.sid);const g=sh?{...sh.goods}:SPX.goods[S.sid]?.goods;return g&&{id:S.id,dir:'out',goods:g,esc:1,title:[`攻克${CT[S.id].zh}：将士搬空仓廪，装车押回清河`,`${CT[S.id].en} taken: the stores are carried out to the carts for Qinghe`]};}
-  if(S.kind==='unload'){const r=SPX.goods[S.sid];if(!r)return null;const herds=[];const g={...r.goods};if(g.horse){herds.push({kind:'horse',n:g.horse});delete g.horse;}
+  if(S.kind==='unload'){let r=SPX.goods[S.sid];if(!r){// no stashed shipment (an older save, or loads pushed straight onto the porters): use the queued loads
+      const V=typeof LOGV!=='undefined'&&LOGV[S.id],g={};for(const c of (V&&V.in||[]))if(c.sid===S.sid)g[c.k]=(g[c.k]||0)+c.n;if(!Object.keys(g).length)return null;r={goods:g,kind:'loot'};}const herds=[];const g={...r.goods};if(g.horse){herds.push({kind:'horse',n:g.horse});delete g.horse;}
     return {id:S.id,dir:'in',goods:g,herds,esc:r.kind==='loot'||r.kind==='raid',title:r.kind==='raid'?[`劫掠所得运抵${CT[S.id].zh}`,`Raid spoils reach ${CT[S.id].en}`]:[`缴获辎重运抵${CT[S.id].zh}，民夫卸车入库`,`The spoils convoy reaches ${CT[S.id].en}: porters unload into the stores`]};}
   if(S.spx)return S.spx;return null;}
 function spxPush(o){if(!CG||!LOGI.on)return;const sid='x'+(++SPX.n)+':'+campaignMonth();LOGI.scenes.push({kind:'spx',id:o.id,sid,spx:o,m:campaignMonth()});}
