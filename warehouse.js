@@ -169,7 +169,8 @@ function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const
   const X=typeof SPX!=='undefined'?SPX.cur:null;if(X&&X.id===id&&!X.out&&X.piled)X.piled.length=0;// spoils loads go straight onto the pallets
   whSync(T,s);whStep(T,dt);
   whArtLoad();
-  add(R.y+6,()=>{const S=whDev(g),open=lv===0,hx=G.halls,art=!!whArt('back0');
+  add(R.y+6,()=>{if(!WH_ART.ok&&!WH_ART.failed){if(typeof veilMiss==='function')veilMiss('warehouse','wh_kit');return;}// t283: the hand-drawn look only if the kit truly fails, never as a placeholder that is then swapped
+    const S=whDev(g),open=lv===0,hx=G.halls,art=!!whArt('back0');
     for(let f=0;f<G.F;f++){const yf=whFloorY(G,f);
       if(art){for(const x0 of hx)whArtDraw(g,open?'pad':f?'backU':'back0',x0,yf);if(f>0&&hx.length>1)whArtDraw(g,'land',hx[0]+WH.HW,yf);}
       else{for(const x0 of hx){if(!open)whDrawWall(g,G,f,x0,x0+WH.HW);whDrawFloor(g,G,f,x0,x0+WH.HW,open);}
@@ -180,7 +181,7 @@ function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const
       for(const x0 of hx){if(art){if(!open)whArtDraw(g,f?'frontU':'front0',x0,yf);}else whDrawRail(g,G,f,x0,x0+WH.HW);}}
     if(!open){for(const x0 of hx){if(art)whArtDraw(g,'roof',x0,whFloorY(G,G.F));else{whDrawRoof(g,G,x0,x0+WH.HW);whDrawPosts(g,G,x0,x0+WH.HW);}}
       if(R.construction&&lv<3){const yt=whFloorY(G,G.F)-2;g.strokeStyle='rgba(120,96,50,.8)';g.lineWidth=1;for(const x0 of hx){for(const x of [x0,x0+WH.HW/2,x0+WH.HW]){g.beginPath();g.moveTo(x,yt);g.lineTo(x,yt-WH.FH);g.stroke();}g.beginPath();g.moveTo(x0,yt-WH.FH*.5);g.lineTo(x0+WH.HW,yt-WH.FH*.5);g.stroke();}}}});
-  for(const j of T.jobs)if(j.f===-1)add(j.y,()=>whDrawWorker(g,j,whDev(g)));
+  for(const j of T.jobs)if(j.f===-1)add(j.y,()=>{if(WH_ART.ok||WH_ART.failed)whDrawWorker(g,j,whDev(g));});
   for(const p of G.pal){const pl=T.P[p.i];if(!pl)continue;const v=Math.floor(s.st[pl.k]||0);CVIL.hot.push({r:[p.px-2,p.py-WH.PT-WH.L*WH.H-3*WH.DP,p.px+3*WH.C+3*WH.SK,p.py+2],t:`${vcName(pl.k)} ${v}\n${pl.n} ${Ts('垛','blocks')} × ${WH.UPB}${T.over[pl.k]?` · ${Ts('仓满','store full')} +${T.over[pl.k]}`:''}`});}
   CVIL.hot.push({r:[R.x-150,R.y-WH.FH*G.F-20,R.x+150,R.y+12],t:`${Ts('仓廒','Storehouse')} · ${Ts(['露天货场','两座仓房','两层仓楼','三层仓楼'][lv],['open yard','two halls','two floors','three floors'][lv])}\n${Ts('每垛','one block =')} ${WH.UPB} · ${Ts('每托盘','per pallet')} ${WH.BPP}`});}
 townStocks=function(add,g,scene,s){whDraw(add,g,scene,s);const arm=scene.byKey.armoury,kit=EQ.filter(k=>s.eq[k]>0);if(arm&&kit.length)add(arm.y-8,()=>kit.slice(0,12).forEach((k,i)=>songGoods(g,k,arm.x-80+i%4*45,arm.y-72+Math.floor(i/4)*23,.5,true)));};
