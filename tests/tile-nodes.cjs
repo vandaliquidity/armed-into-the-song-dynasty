@@ -14,6 +14,11 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   ok(__tn.tnHeld().length>=1,'Qinghe starts with its own worked sites');
   const near=S.nodes.filter(n=>!n.lv).sort((a,b)=>tlDt(a.t,__tl.TL.town[HOME])-tlDt(b.t,__tl.TL.town[HOME]))[0],far=S.nodes.find(n=>!n.lv&&tlDt(n.t,__tl.TL.town[HOME])>35);
   CAMP.res.silver=3000;Object.assign(CG.T[HOME].st,{timber:3000,stone:800,horse:60,ore:200});
+  const costly=S.nodes.find(n=>n.k==='gold'&&!n.lv),banner=CG.armies[0],pos={loc:banner.loc,tile:banner.tile,field:banner.field,_ls:banner._ls},cash=CAMP.res.silver,wood=CG.T[HOME].st.timber;
+  __tl.tlPlace(banner,costly.t);TN.psig='';CAMP.res.silver=50;CG.T[HOME].st.timber=50;
+  ok(!!tnCanWork(costly)&&!tnWork(costly.id)&&CAMP.res.silver===50&&CG.T[HOME].st.timber===50,'Gold nodes require their displayed higher cost and cannot charge an unaffordable build');
+  Object.assign(banner,pos);CAMP.res.silver=cash;CG.T[HOME].st.timber=wood;TN.psig='';
+  const card=tnCard(near);ok(card.textContent.includes('Production: build a work camp')&&card.textContent.includes('Collection:')&&card.querySelector('#tnWork').textContent.includes('Build work camp'),'An unworked node clearly separates the required work camp from collection');
   ok(__tn.tnPresent(near)&&!__tn.tnPresent(far)&&tnCanWork(far),'Claiming needs a military presence nearby');
   const h0=__tn.tnHeld().length,u0=__tn.tnUpkeep();ok(__tn.tnWork(near.id)&&near.lv===1,'A work camp can be raised near Qinghe');
   ok(__tn.tnUpkeepEach(1,10)>__tn.tnUpkeepEach(1,1),'Upkeep per node grows with the number held');

@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.96 — Work Camps & Collection
+
+Resource-node cards distinguish production, control and collection. Unworked nodes explicitly require a work camp; the preview reflects current forest availability and Ma's local bonus. Collection shows whether a connected supply route, better roads or a free carriage is missing, with a direct carriage-management control when needed. Gold nodes now check their displayed higher construction cost before allowing payment.
+
+Checks: `tile-nodes.cjs`, plus desktop/phone work-camp and carriage-control clicks.
+
 ### v0.95 — Roadside Provisions
 
 The Trade screen has Buy beside Sell. Basic provisions, including timber, can be ordered before a local market is built, even with zero local stock. Roadside imports cost 35% more than established-market imports. The quote includes delivery time; goods are withdrawn from a reachable friendly Song supplier and arrive through the existing cart system. Empty suppliers cannot create stock, and the chosen quantity survives refresh. Roadside selling retains its lower prices.

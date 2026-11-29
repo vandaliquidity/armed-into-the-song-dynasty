@@ -104,7 +104,7 @@ function tnGuard(n){let g=TN.GUARD[n.lv]||0;for(const p of CG.sn?.posts||[])if(!
 function tnEnemyDist(t){let d=999;for(const id in CG.T){const o=CG.T[id].own;if(o!=='xia'&&o!=='jin')continue;const q=TL.town[id];if(q!=null)d=Math.min(d,tlDt(q,t));}return d;}
 // ------------------------------------------------------------------ actions
 function tnCanWork(n,lv){lv=lv||n.lv+1;if(lv>3)return ['已是堡垒','already a fort'];if(n.lv===0&&!tnPresent(n))return ['附近须有清河的兵力：清河、己方城寨、补给站/营寨或部曲','needs a Qinghe presence nearby: Qinghe, a held fort, a supply post/camp or a band'];
-  if(!canAfford(TN.COST[lv]))return ['物资不足','not enough supplies'];return null;}
+  if(!canAfford(tnCost(n,lv)))return ['物资不足','not enough supplies'];return null;}
 function tnWork(id){const n=tnNode(id);if(!n||tnCanWork(n))return false;pay(tnCost(n));n.lv++;n.mo=campaignMonth();if(n.lv===1)CG.tn.stats.held++;const K=TN_K[n.k];
   cgLog('⛏',Ts(`${n.zh||K.zh}：${TN.LV[n.lv][0]}落成`,`${n.en||K.en}: ${TN.LV[n.lv][1].toLowerCase()} raised`));tnBump();saveGame();return true;}
 function tnAbandon(id){const n=tnNode(id);if(!n||!n.lv)return false;n.lv=0;n.st={};cgLog('✕',Ts(`放弃${n.zh||TN_K[n.k].zh}`,`Abandoned ${n.en||TN_K[n.k].en}`));tnBump();return true;}
@@ -147,19 +147,26 @@ drawNodes=function(g){if(!CG)return;const S=tnState();if(!S||!S.gen||!naReady())
 {const old=campPick;campPick=function(sx,sy){let h=old.apply(this,arguments);if(h&&h.n!=null){/* the old small resource icons are no longer drawn: never pick them */h=null;const sc=iconScale();let bd=30*sc;for(const t of CL.terr){const p=tPos(t.id),s=c2s(p.x,p.y),d=Math.hypot(s.x-sx,s.y-sy);if(d<bd){bd=d;h={t:t.id};}}}if(h&&(h.a||h.post!=null||h.bd))return h;try{const S=CG&&CG.tn;if(S&&S.gen&&TL.ready){const sc=iconScale();let best=null,bd=26*sc;for(const n of S.nodes){const q=tnScr(n),d=Math.hypot(q.x-sx,q.y+4*sc-sy);if(d<bd){bd=d;best={tn:n.id};}}
   if(best&&(!h||!h.t||bd<14*sc))return best;}}catch(e){}return h;};}
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(CG&&CG.tn)k+='|tn'+TN.ver+(CSEL&&CSEL.tn?'s'+CSEL.tn:'');}catch(e){}return k;};}
+function tnCollectionStatus(n){
+ const r=typeof carReach==='function'?carReach(n):null,free=typeof carFree==='function'?carFree():0;
+ if(!r?.ok){const why=r?.why?.[1]||'';return {ok:false,text:why==='off the supply network'?Tz('连接补给站','Connect supply posts'):why.startsWith('too far')?Tz('修路缩短车程','Build roads to shorten the cart route'):Tz('运输道路受阻','Cart route blocked')};}
+ return free>0?{ok:true,text:Tz(`可收运 · ${free}辆空闲马车`,`Ready · ${free} free carriage${free===1?'':'s'}`)}:{ok:false,car:true,text:Tz('没有空闲马车','No free carriages')};
+}
 // ------------------------------------------------------------------ the node card
 function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;const T=tlTer(n.t),pres=tnPresent(n),held=tnHeld().length;
   w.appendChild(rsEl('div','sw-h',`${n.zh&&n.src!=='land'?Ts(n.zh,n.en):Ts(K.zh,K.en)} · ${Ts(...TN.LV[n.lv])}`));
-  const y=n.lv?tnYield(n):TN_K[n.k].y,st=tnStock(n),guard=tnGuard(n);
-  let p=`${n.was?Ts(`旧${n.was[0]}故地`,`where ${n.was[1]} stood`)+' · ':''}${Ts(T.zh,T.en)} · ${Ts('每月出产','monthly output')} <b>${tnYieldTxt(y)}</b>${n.lv?'':' '+Ts('（建工棚后）','(once worked)')}<br>`;
-  if(n.lv){p+=`${Ts('存货','At the node')} <b>${st}</b>/${TN.CAP[n.lv]}${st?' ('+tnYieldTxt(n.st)+')':''}<br>${Ts('须车马运回清河','reaches Qinghe only by horse carriage')}${typeof carNodeNote==='function'?' · '+carNodeNote(n):''}<br>`;
+  const y=tnYield(n.lv?n:{...n,lv:1}),st=tnStock(n),guard=tnGuard(n),collection=tnCollectionStatus(n);
+  let p=`${n.lv?'':Tz('生产：先建工棚','Production: build a work camp')+'<br>'}${n.was?Ts(`旧${n.was[0]}故地`,`where ${n.was[1]} stood`)+' · ':''}${Ts(T.zh,T.en)} · ${Ts('每月出产','monthly output')} <b>${tnYieldTxt(y)||Ts('暂无产出','No current yield')}</b>${n.lv?'':' '+Ts('（建工棚后）','(once worked)')}<br>`;
+  if(n.lv){p+=`${Ts('存货','At the node')} <b>${st}</b>/${TN.CAP[n.lv]}${st?' ('+tnYieldTxt(n.st)+')':''}<br>`;
     p+=`${Ts('守备','Guard')} <b>${guard}</b> · ${Ts('每月用度','monthly upkeep')} ${tnUpkeepEach(n.lv,held)} ${Ts('银','silver')}`;}
-  else p+=pres?'✓ '+Ts('清河兵力在侧，可建工棚','Qinghe has a presence here: a work camp can be raised'):'✕ '+Ts('附近无清河兵力：先设补给站、营寨或派部曲','no Qinghe presence nearby: build a post or camp, or send a band');
+  else p+=pres?'✓ '+Ts('控制：可营建','Control: in range'):'✕ '+Ts('控制：部曲须到两格以内，或连接附近哨站','Control: move a banner within 2 tiles or extend nearby posts');
+  p+=`<br>${Ts('收运','Collection')}: <b class="${collection.ok?'ok':'short'}">${collection.text}</b>`;
   if(n.lost&&!n.lv)p+=`<br><span class="tip">${Ts('曾被敌骑夺占','taken by raiders')} (${n.lost.mo})</span>`;
   if(n.k==='timber'&&typeof fsNote==='function'){const note=fsNote(n.t)||(typeof fsNearbyWood==='function'?Ts('邻林余材 ','wood in neighbouring stands ')+fsNearbyWood(n.t):'');if(note)p+=`<br>${note}`;}
   w.appendChild(rsEl('div','sw-p',p));const row=rsEl('div','sw-row');row.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:6px';
-  if(n.lv<3){const c=tnCost(n),why=tnCanWork(n),b=btn(n.lv?`升为${TN.LV[n.lv+1][0]}`:'建工棚',n.lv?`Raise to ${TN.LV[n.lv+1][1].toLowerCase()}`:'Raise a work camp',()=>{if(tnWork(n.id))campUI();});b.id='tnWork';b.style.cssText='display:block;text-align:left';
+  if(n.lv<3){const c=tnCost(n),why=tnCanWork(n),b=btn(n.lv?`升为${TN.LV[n.lv+1][0]}`:'建工棚',n.lv?`Raise to ${TN.LV[n.lv+1][1].toLowerCase()}`:'Build work camp',()=>{if(tnWork(n.id))campUI();});b.id='tnWork';b.style.cssText='display:block;text-align:left';
     b.insertAdjacentHTML('beforeend',`<br><small>${snCostTxt(c)} · ${Ts('每月用度','upkeep')} ${tnUpkeepEach(n.lv+1,held+(n.lv?0:1))}${why?` · ✕ ${Ts(why[0],why[1])}`:''}</small>`);if(why)b.classList.add('dis');row.appendChild(b);}
+  if(collection.car){const b=btn('管理车马','Manage carriages',()=>{CSEL={car:1};campUI();});b.id='tnCarriages';row.appendChild(b);}
   if(n.lv){const d=btn('放弃','Abandon',()=>{tnAbandon(n.id);campUI();});d.id='tnAbandon';d.style.cssText='display:block;text-align:left';row.appendChild(d);}
   w.appendChild(row);return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tn&&CG&&CG.tn){const n=tnNode(CSEL.tn);if(n){const w=rsEl('div');w.appendChild(tnCard(n));return w;}}return old.apply(this,arguments);};}
