@@ -1,4 +1,4 @@
-// t278: official roads, slower off-road travel, construction, pathfinding preference, raider damage, migration.
+// t278 + t285: official roads, trail/broad/paved tiers, merge-on-parallel, unique spline edges, construction, pathfinding, raider damage, migration.
 const {chromium}=require('playwright');const {startServer,browserOptions}=require('./server.cjs');
 (async()=>{const {server,url}=await startServer();let b;const log=[];try{b=await chromium.launch(browserOptions());const errors=[];
  const ok=(v,m)=>{if(!v)throw Error(m+' '+JSON.stringify(v));log.push(m);};
@@ -107,6 +107,60 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   const bar=document.getElementById('rdBar');const go=document.getElementById('rdGo');
   return {mode:R.RD.mode,len:R.RD.path.length,bar:!!bar,go:!!go,dis:go&&go.classList.contains('dis'),n:R.rdSum(R.RD.path).n};});
  ok(r10.mode&&r10.len>=2&&r10.bar&&r10.go&&!r10.dis&&r10.n>=1,'road-building mode previews a dragged or clicked path and enables Begin works '+JSON.stringify(r10));
+
+ const r11=await p.evaluate(()=>{fresh();const T=__tl.TL,h=T.town[HOME],R=__rd;R.rdState();
+  const tiers={1:0,2:0,3:0};let sample=null,c=null;
+  for(const [k,v] of Object.entries(CG.rd.b))if(v===1&&T.ter[+k]===0){const tr=R.rdTier(+k);tiers[tr]++;if(sample==null){sample=+k;c=__tl.tlMoveCost(+k);}}
+  const g=R.rdGraph();
+  return {tiers,c,mul:R.rdMul(sample),tv:CG.rd.tv,g:{nEdge:g.nEdge,nDrawn:g.nDrawn,dup:g.dup,diagSkip:g.diagSkip,diagKept:g.diagKept,once:g.once,nLines:g.nLines}};});
+ ok(r11.tv>=2&&r11.tiers[2]>40&&r11.mul===3&&r11.c===1,'migrated official roads are broad (tier 2) and stay 3× faster than off-road plains '+JSON.stringify(r11.tiers));
+ ok(r11.g.once&&r11.g.dup===0&&r11.g.diagKept===0&&r11.g.nDrawn===r11.g.nEdge,'the painted network draws each edge once and drops diagonal shortcuts at filled corners '+JSON.stringify(r11.g));
+
+ const r12=await p.evaluate(()=>{fresh();const T=__tl.TL,R=__rd,W=T.W;R.rdState();
+  const nbs=t=>{const i=t%W,j=(t-i)/W,o=[];for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<W&&b<T.H)o.push(b*W+a);}return o;};
+  const q=[],par=new Map(),depth=new Map();let from=null;
+  for(const k of Object.keys(CG.rd.b)){const t=+k;if(CG.rd.b[t]!==1)continue;for(const m of nbs(t))if(T.ter[m]===0&&!R.rdOpen(m)&&!T.tt.has(m)&&!par.has(m)){par.set(m,t);depth.set(m,1);q.push(m);if(from==null)from=t;}}
+  let to=null;while(q.length){const t=q.shift();if(depth.get(t)>=4){to=t;break;}for(const m of nbs(t))if(T.ter[m]===0&&!R.rdOpen(m)&&!T.tt.has(m)&&!par.has(m)){par.set(m,t);depth.set(m,depth.get(t)+1);q.push(m);}}
+  const path=[];if(to!=null){for(let x=to,g=0;x!=null&&g<20;g++){path.push(x);if(R.rdOpen(x))break;x=par.get(x);}path.reverse();}
+  const plan=R.rdPlan(path);const built=plan.build.slice();const okk=R.rdConfirm(path);const turns=Math.max(1,Math.ceil(plan.cost.work/4));
+  for(let i=0;i<turns+1;i++){endTurn();CG.phase=0;}
+  const opened=built.filter(t=>R.rdOpen(t));
+  const trs=opened.map(t=>R.rdTier(t));
+  const costs=opened.map(t=>__tl.tlMoveCost(t));
+  return {n:opened.length,trs,costs,plan:{build:plan.build.length,up:plan.up.length},okk};});
+ ok(r12.okk&&r12.n>=3&&r12.plan.up===0&&r12.trs.every(t=>t===1)&&r12.costs.every(c=>c===1.5),'a newly built spur is a dirt trail: 2×, plains cost 1.5 '+JSON.stringify(r12));
+
+ const r13=await p.evaluate(()=>{fresh();const T=__tl.TL,R=__rd,W=T.W;R.rdState();
+  // plant a short east-west trail on open plains, then survey the row just north of it
+  const nbs4=t=>{const i=t%W,j=(t-i)/W,o=[];for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<W&&b<T.H)o.push(b*W+a);}return o;};
+  const clear=t=>{if(t<0||t>=T.W*T.H)return false;return T.ter[t]===0&&!R.rdOpen(t)&&!T.tt.has(t);};
+  const row=(t,n)=>{const r=[];for(let i=0;i<n;i++){if(!clear(t+i))return null;r.push(t+i);}return r;};
+  let trail=null,side=null;
+  for(let t=0;t<T.W*T.H;t++){const i=t%W,j=(t-i)/W;if(i<8||i>T.W-10||j<4||j>T.H-6)continue;
+    const a=row(t,5);if(!a)continue;const b=row(t-W,5),c=row(t+W,5);if(b||c){trail=a;side=b||c;break;}}
+  if(!trail||!side)return {fail:'no parallel'};
+  for(const t of trail){CG.rd.b[t]=1;CG.rd.tier[t]=1;}R.rdState();R.RD.ver++;
+  const north=side;
+  const before=Object.values(CG.rd.b).filter(v=>v===1).length;
+  const plan=R.rdPlan(north);
+  const okk=R.rdConfirm(north);
+  const turns=Math.max(1,Math.ceil(plan.cost.work/4));
+  for(let i=0;i<turns+1;i++){endTurn();CG.phase=0;}
+  const after=Object.values(CG.rd.b).filter(v=>v===1).length;
+  const northOpen=north.filter(t=>R.rdOpen(t)).length;
+  const trailTier=trail.map(t=>R.rdTier(t));
+  const trailCost=trail.map(t=>__tl.tlMoveCost(t));
+  return {plan:{build:plan.build.length,up:plan.up.length,fix:plan.fix.length,stone:plan.cost.stone,silver:plan.cost.silver},okk,before,after,northOpen,trailTier,trailCost};});
+ ok(r13.okk&&r13.plan.build===0&&r13.plan.up>=4&&r13.northOpen===0&&r13.after===r13.before&&r13.trailTier.every(t=>t===2)&&r13.trailCost.every(c=>c===1),'building a parallel row merges into the existing trail and widens it to a broad road, without adding a second line '+JSON.stringify(r13));
+
+ const r14=await p.evaluate(()=>{fresh();const T=__tl.TL,R=__rd;R.rdState();
+  let t=null;for(const k of Object.keys(CG.rd.b)){const x=+k;if(CG.rd.b[x]===1&&T.ter[x]===0&&R.rdTier(x)===2){t=x;break;}}
+  if(t==null)return {fail:'no t2'};
+  const c=R.rdUpCost(2),plan=R.rdPlan([t]),okk=R.rdConfirm([t]);
+  const turns=Math.max(1,Math.ceil(plan.cost.work/4));
+  for(let i=0;i<turns+1;i++){endTurn();CG.phase=0;}
+  return {t,c,planStone:plan.cost.stone,planWork:plan.cost.work,okk,tier:R.rdTier(t),mul:R.rdMul(t),cost:__tl.tlMoveCost(t),heavier:c.stone>R.rdUpCost(1).stone&&c.stone>8};});
+ ok(r14.okk&&r14.tier===3&&r14.mul===4&&r14.cost===.75&&r14.heavier&&r14.planStone===14,'paving a broad official road is stone-heavy and becomes 4× (plains 0.75) '+JSON.stringify(r14));
 
  ok(!errors.length,'no page errors '+(errors[0]||''));
  console.log(JSON.stringify({ok:true,log,errors},null,1));
