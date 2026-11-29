@@ -59,10 +59,17 @@ function carMonth(lines){const C=carState();if(!C)return;C.trips=[];let free=car
     if(back&&tr.st!=='robbed'&&tr.st!=='burnt'){g.fillStyle='#c79a3a';g.fillRect(s.x-3*sc,s.y-9*sc,6*sc,4*sc);}}}catch(e){console.error('car draw',e);}};}
 // ------------------------------------------------------------------ UI: chip and panel
 function carChipTxt(){const C=carState();if(!C)return '';return `${Ts('车马','Carts')} <b>${C.n}</b>/${carMax()}`;}
-if(typeof siRankStrip==='function'){const old=siRankStrip;siRankStrip=function(){const w=old.apply(this,arguments);try{const C=carState();if(C&&w){const sd=carStrandedSum(),nar=typeof mobNarrow==='function'&&mobNarrow();
-  const e=rsEl('span','sw-rk car',`🐎 ${nar?'':Ts('车马','Carts')} <b>${C.n}</b>/${carMax()}${sd?` · <b>⚠${sd}</b>`:''}`);e.id='carChip';e.dataset.stranded=sd;if(sd)e.style.cssText='background:rgba(170,90,20,.85);color:#fff2d8';
-  e.title=Ts(`马车${C.n}辆，每辆载${CAR.CAP}；贸易占${carTradeUsed()}，运货${carFree()}${sd?`；${sd}件货物滞留`:''}`,`${C.n} carriages, ${CAR.CAP} each; ${carTradeUsed()} on trade, ${carFree()} hauling${sd?`; ${sd} goods stranded`:''}`);
-  e.onclick=()=>{CSEL={car:1};campUI();};w.appendChild(e);}}catch(e){console.error(e);}return w;};}
+// a fixed chip beside the Jin readiness chip: carriages in use, capacity, and an orange warning when goods are stranded
+{const st=document.createElement('style');st.id='carCss';st.textContent=`.car-chip{position:fixed;left:12px;bottom:14px;z-index:40;padding:6px 12px;border-radius:14px;background:rgba(28,20,12,.88);border:1px solid #caa44d;color:#f2e2bd;font:600 13px/1.2 "Noto Serif SC",serif;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}.car-chip b{color:#ffd77a}.car-chip.warn{background:rgba(150,74,14,.92);border-color:#ffb060}.car-chip.warn b{color:#fff0c8}
+@media (max-width:700px){.car-chip{bottom:auto;top:156px;left:8px!important;font-size:12px;padding:5px 9px}}`;document.head.appendChild(st);}
+function carChip(){let c=document.getElementById('carChip');if(MODE!=='camp'||!CG||!CG.tn){if(c)c.style.display='none';return;}const C=carState();if(!C)return;
+  if(!c){c=document.createElement('div');c.id='carChip';c.className='car-chip';c.setAttribute('role','button');c.tabIndex=0;c.addEventListener('click',()=>{CSEL={car:1};campUI();});(typeof campEl==='function'&&campEl()||document.body).appendChild(c);}
+  const sd=carStrandedSum(),nar=typeof mobNarrow==='function'&&mobNarrow();c.dataset.stranded=sd;c.classList.toggle('warn',sd>0);c.style.display='';
+  c.innerHTML=`🐎 ${nar?'':Ts('车马','Carts')+' '}<b>${C.n}</b>/${carMax()} · ${Ts('运力','cap.')} <b>${carFree()*CAR.CAP}</b>${sd?` · ⚠ ${Ts('滞留','stranded')} <b>${sd}</b>`:''}`;
+  c.title=Ts(`马车${C.n}辆，每辆载${CAR.CAP}；贸易占${carTradeUsed()}，运货${carFree()}${sd?`；${sd}件货物滞留在补给网外`:''}`,`${C.n} carriages, ${CAR.CAP} each; ${carTradeUsed()} on trade, ${carFree()} hauling${sd?`; ${sd} goods stranded off the supply network`:''}`);
+  const j=document.getElementById('jaChip');if(j&&j.style.display!=='none'&&j.getBoundingClientRect().width&&!nar){const r=j.getBoundingClientRect();c.style.left=Math.round(r.right+8)+'px';}else c.style.left='';}
+{const old=campUI;campUI=function(){const r=old.apply(this,arguments);try{carChip();}catch(e){console.error(e);}return r;};}
+{const old=showCVil;showCVil=function(){const r=old.apply(this,arguments);const c=document.getElementById('carChip');if(c)c.style.display='none';return r;};}
 function carPanel(){const C=carState(),w=rsEl('div','sw-card');w.id='carPanel';w.appendChild(rsEl('div','sw-h',Ts('车马 · 清河车坊','Horse carriages · Qinghe cart yard')));
   const need=carTradeNeed(),used=carTradeUsed(),free=carFree(),cap=free*CAR.CAP;
   let p=`${Ts('马车','Carriages')} <b>${C.n}</b>/${carMax()} · ${Ts('每辆载','each carries')} ${CAR.CAP} · ${Ts('车坊','yard')} ${C.yard?Ts(['','一级','二级'][C.yard],'level '+C.yard):Ts('未建','not built')}<br>`;

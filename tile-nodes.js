@@ -169,3 +169,6 @@ resourceSiteHelp=function(id,refresh){const box=document.createElement('div');bo
     const v=sbtn('在地图上看','Show on map',()=>{CSEL={tn:n.id};const p=tlXY(n.t);CC.tx=p.x-VW/2/CC.z;CC.ty=p.y-VH/2/CC.z;showCamp();campUI();},true);row.appendChild(v);box.appendChild(row);}
   if(!list.length)box.insertAdjacentHTML('beforeend',`<div class="tip">${T('附近无资源点。','No resource nodes nearby.')}</div>`);return box;};
 {const old=drawTerr;drawTerr=function(g,id){if(TN.gone.has(id))return;return old.apply(this,arguments);};}
+// story rewards that used to hand over an empty village (the Shi clan after chapter two or the journey rescue) now raise a
+// free work camp on that ground instead
+{const old=claimTerr;claimTerr=function(id){if(!TN.gone.has(id))return old.apply(this,arguments);try{const S=tnState(),n=S&&S.nodes.find(x=>x.from===id);if(n&&!n.lv){n.lv=1;n.mo=campaignMonth();tnBump();cgLog('⛏',Ts(`${CT[id].zh}之民为清河经营${TN_K[n.k].zh}`,`The ${CT[id].en} people now work a ${TN_K[n.k].en.toLowerCase()} for Qinghe`));}}catch(e){console.error(e);}};}
