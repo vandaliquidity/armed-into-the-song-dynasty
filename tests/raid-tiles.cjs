@@ -19,7 +19,8 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
    const sW=T.find(x=>x.kind==='post'&&x.id===weak.id),sS=T.find(x=>x.kind==='post'&&x.id===strong.id);out.sW=sW&&sW.s;out.sS=sS?sS.s:0;
    // a long ride, forced at the far post
    CG.rt.bands=[];const keepU=CG.armies.map(a=>a.units);for(const a of CG.armies)a.units=[];const tgt={kind:'post',id:weak.id,t:weak.t};const b2=__rt.rtSpawn('jin',Object.keys(CG.T).find(x=>CG.T[x].own==='jin'),400,[],0,tgt);out.len=b2&&b2.path.length;
-   const steps=ride(b2,12);out.months=steps.length;out.contig=steps.every(s=>s.trail.every((t,i)=>!i||__lv.tlDt(s.trail[i-1],t)<=1));
+   // t289: after trunk-and-branch bundling the Jin approach to this post is ~371 move (was ~320 on the v0.86 mesh). A hard 12-month ride (about 30 move/month) finishes one month short of the post; the band still arrives and burns it on month 13. Ride until the post is cut or 18 months. This is a fixture ceiling, not a change to raider reach or monthly pace.
+   const steps=ride(b2,18);out.months=steps.length;out.contig=steps.every(s=>s.trail.every((t,i)=>!i||__lv.tlDt(s.trail[i-1],t)<=1));
    out.perMonth=steps.map(s=>{let c=0;for(let i=1;i<s.trail.length;i++)c+=__tl.tlStepCost(s.trail[i-1],s.trail[i]);return Math.round(c);});
    CG.armies.forEach((a,i)=>a.units=keepU[i]);out.cut=weak.cut===1;out.farSup=__sn.snTileSupplied(far);__sn.snRebuild(weak.id);out.reb=!weak.cut&&__sn.snTileSupplied(far);out.stats=CG.rt.stats;out.log=CG.log.slice(0,4).map(l=>l.s);return out;});
  ok(r1.picked&&r1.sW>0&&r1.sW>r1.sS,'raiders weigh value against defence: the far weak post outranks a guarded one with a band beside it '+JSON.stringify([r1.picked,r1.sW,r1.sS]));
