@@ -65,7 +65,7 @@ function marketFold(){const d=$('cDynasty');if(!d)return;const rows=[...d.queryS
 function cardSpot(w){const tb=document.querySelector('.tb-header')?.parentElement;let right=VW-14;if(tb){const r=tb.getBoundingClientRect(),k=VW/Math.max(1,innerWidth);if(r.width&&r.height&&getComputedStyle(tb).display!=='none'&&r.top<innerHeight*.6)right=Math.min(right,r.left*k-10);}
   return {x:Math.max(10,right-w),top:Math.round(VH*.2+36)};}
 {const old=drawTutorial;drawTutorial=function(){const w=Math.min(VW-40,560),s=cardSpot(w),dx=s.x-(VW-w-14),dy=Math.max(0,s.top-Math.min(150,VH-(34+4*(LANG==='both'?34:24)+58)-240));
-  ctx.save();ctx.translate(dx,dy);try{return old.apply(this,arguments);}finally{ctx.restore();}};}
+  ctx.save();ctx.translate(dx,dy);B.tutOff={dx,dy};try{return old.apply(this,arguments);}finally{ctx.restore();}};}
 function wrapLines(s,maxW,font){ctx.font=font;const out=[];let cur='';const parts=/[\u4e00-\u9fff]/.test(s)?[...s]:s.split(/(?<=\s)/);
   for(const p of parts){if(ctx.measureText(cur+p).width>maxW&&cur){out.push(cur.trimEnd());cur=p.trimStart();}else cur+=p;}if(cur)out.push(cur);return out;}
 lesCard=function(){const L=B.les,S=LLS.steps;if(B.tut&&!B.tut.done)return;const both=LANG==='both',rh=both?30:21,prep=S.slice(0,6),bat=S.slice(6);

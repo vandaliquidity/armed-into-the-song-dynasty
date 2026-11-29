@@ -156,7 +156,7 @@ CL.phases[0]=['筹划','Planning'];
 LORE.rts.setOut={zh:'{a} 已接令前往 {t}；按“执行军令”出发（{k}）',en:'{a} ordered to {t}; press Resolve orders to depart ({k})'};
 CL.tut=[
   {zh:'拖动地图、滚轮缩放。州城、县镇、村落与资源点都有道路连接，旗色代表所属。',en:'Drag to pan and scroll to zoom. Roads connect cities, towns, villages and resources; banners show allegiance.'},
-  {zh:'筹划阶段可同时营建、训练、买卖与调兵；左侧页签随时可查看。',en:'During Planning, build, train, trade and issue orders together. The left tabs open their panels at any time.'},
+  {zh:'筹划阶段可同时营建、训练、买卖与调兵；顶部页签（任务、城镇、军队……）随时可查看。',en:'During Planning, build, train, trade and issue orders together. The tabs along the top (Missions, Towns, Armies…) open their panels at any time.'},
   {zh:'在“治所 → 兵营”训练兵马；在部曲面板调入已训练的驻军。',en:'Train troops in Settlement → Barracks, then draw trained garrison units into your band.'},
   {zh:'选择军旗，右键村镇规划路线；按“执行军令”后开始行军与交战。',en:'Select your banner and right-click a settlement to plan a route. Resolve orders starts movement and battles.'},
   {zh:'处理所有战斗后，按“结算本季”领取收成、推进营建与训练。',en:'After resolving every battle, End season collects income and advances construction and training.'},
