@@ -1,0 +1,10 @@
+/* t284 grain forecast and warning chip */
+.food-chip{margin-left:8px;display:inline-block;font:600 12px "Noto Serif SC",serif;padding:3px 9px;border-radius:10px;border:1px solid #657253;background:#1d2c23;color:#dfddc4;letter-spacing:.02em;}
+.food-chip.warn{border-color:#b07a3a;background:#3a2a16;color:#f0d090;}
+.food-chip.hunger{border-color:#a04830;background:#3a1814;color:#ffd0c0;}
+.resource-tile.food-warn .delta,.resource-tile.food-hunger .delta{color:#f0d090;}
+.resource-tile.food-hunger{box-shadow:inset 0 0 0 1px #a04830;}
+.resource-tile .food-eta{display:block;font:600 11px "Noto Serif SC",sans-serif;color:#c8c0a4;margin-top:2px;}
+.resource-tile.food-warn .food-eta{color:#e8c070;}
+.resource-tile.food-hunger .food-eta{color:#ffb8a8;}
+#cUpkeep .food-fc{margin-top:4px;color:#d8cba8;}
