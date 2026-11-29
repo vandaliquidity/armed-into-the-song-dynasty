@@ -37,7 +37,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
    const path=__tl.tlPath(h,far,new Set());let last=0,built=0;const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=6.5&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);built++;acc=0;}}
    out.built=built;out.farSup=__sn.snTileSupplied(far);out.res=CAMP.res.silver;
    // a far own town gets supplied once the chain reaches it
-   const cand=CL.terr.map(c=>c.id).filter(id=>CG.T[id].own==='free').map(id=>({id,c:(__tl.tlPath(far,T.town[id],new Set())||{cost:99}).cost})).sort((a,b)=>a.c-b.c)[0];
+   const cand=CL.terr.map(c=>c.id).filter(id=>CG.T[id].own==='free'||CG.T[id].own==='xia')/* t273: no empty villages left; a captured fort stands in */.map(id=>({id,c:(__tl.tlPath(far,T.town[id],new Set())||{cost:99}).cost})).sort((a,b)=>a.c-b.c)[0];
    out.cand=cand;CG.T[cand.id].own='qh';campRefresh();out.townSup=SUPP.has(cand.id);
    // cut the post nearest home: everything beyond falls out
    const ps=CG.sn.posts.slice().sort((a,b)=>a.built-b.built||a.id-b.id);ps[0].cut=1;campRefresh();out.afterCut=__sn.snTileSupplied(far);out.townAfterCut=SUPP.has(cand.id);

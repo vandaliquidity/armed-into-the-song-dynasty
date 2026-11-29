@@ -10,6 +10,6 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   const a=__na.keys({k:'iron',lv:2,claimed:true}),u=__na.keys({k:'copper',lv:0,claimed:false});ok(a.back==='o_2b'&&a.front==='o_2f'&&a.node==='n_iron'&&u.node==='n_iron_u'&&!u.back,'Claimed nodes stack back overlay, node and front overlay; unclaimed nodes use the neutral look; minor kinds alias to a painted one');
   const c=document.createElement('canvas');c.width=300;c.height=300;const g=c.getContext('2d');g.translate(150,200);g.scale(4,4);ok(__na.draw(g,'n_horse'),'A node icon draws');
   const d=g.getImageData(0,0,300,300).data;let n=0;for(let i=3;i<d.length;i+=4)if(d[i]>0)n++;ok(n>2000,'The icon has painted pixels');
-  const H=CG.hold;ok(H&&Object.keys(H.nodes||{}).length>0,'Campaign has resource nodes');const v0=MP.ver;campFrame(16);ok(MP.ver>=v0,'Nodes ride the cached static map layer');
+  const H=CG.tn;ok(H&&H.nodes.length>0,'Campaign has resource nodes (t273: tile nodes, CG.tn)');const v0=MP.ver;campFrame(16);ok(MP.ver>=v0,'Nodes ride the cached static map layer');
   return out;});
  if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({checks,errors},null,1));}finally{await b?.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});

@@ -43,7 +43,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
  ok(r3.leg,'the Threat legend explains the fog and raider paths');
  // 4. convoys
  const r4=await p.evaluate(()=>{fresh();CG.rt=null;const T=__tl.TL;
-   const ids=CL.terr.map(c=>c.id).filter(id=>id!==HOME&&CG.T[id].own==='free');let pick=null;for(const id of ids){const pth=__tl.tlPath(T.town[HOME],T.town[id],snEnemyTiles());if(pth&&pth.cost>7&&pth.cost<16){pick={id,pth};break;}}
+   const ids=CL.terr.map(c=>c.id).filter(id=>id!==HOME&&!['qh','gone'].includes(CG.T[id].own));/* t273: no empty villages; take over a nearby town for the convoy route */let pick=null;for(const id of ids){const pth=__tl.tlPath(T.town[HOME],T.town[id],snEnemyTiles());if(pth&&pth.cost>5&&pth.cost<16){pick={id,pth};break;}}
    if(pick){CG.T[pick.id].own='qh';CG.T[HOME].bld.market=Math.max(1,CG.T[HOME].bld.market||0);CG.T[pick.id].bld.market=1;let mid=pick.pth[Math.floor(pick.pth.length/2)];if(T.tt.has(mid))mid=pick.pth[Math.floor(pick.pth.length/2)-1];__sn.snBuild('post',mid,true);campRefresh();
      let w=mid;for(const t of pick.pth){if(!T.tt.has(t)&&!__sn.snPostAt?.(t)){const c=__tl.tlPath(T.town[HOME],t,new Set());if(c&&c.cost>3&&c.cost<8)w=t;}}__sn.snBuild('way',w);campRefresh();}
    for(const a of CG.armies)a.units=[];const C=__rt.rtConvoys();if(!C.length)return {none:1,routes:ROUTES.length};const c=C[0];const src=frXiaSources()[0];

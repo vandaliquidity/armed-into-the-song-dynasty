@@ -84,7 +84,7 @@ window.__car={CAR,carState,carMax,carBuild,carBuildYard,carMonth,carReach,carStr
 // ------------------------------------------------------------------ storehouse: smaller goods that stack up with quantity (the older pile style)
 // one item per 50 units (one per 100 past 750), laid as layered piles - 3 across, rising and narrowing - at ~60% of the
 // previous goods scale, so a full store reads as heaps rather than three big icons per good.
-const STK2={SC:.3,PER:50,MAX:18,DX:8.5,DY:5.2};
+const STK2={SC:.34,PER:50,MAX:18,DX:9.5,DY:5.8};
 function stkPilePlan(n){const out=[];let L=0,left=n;while(left>0&&L<8){const w=Math.max(1,3-Math.floor(L/2));const c=Math.min(w,left);for(let i=0;i<c;i++)out.push({x:(i-(c-1)/2)*STK2.DX+(L%2?STK2.DX*.25:0),y:-L*STK2.DY,L});left-=c;L++;}return out;}
 function stkCount(v){if(v<=0)return 0;const a=Math.ceil(Math.min(v,750)/STK2.PER),b=v>750?Math.ceil((v-750)/100):0;return Math.min(STK2.MAX,a+b);}
 townStocks=function(add,g,scene,s){for(const r of scene.stock){const goods=r.goods.filter(k=>s.st[k]>0);if(!goods.length)continue;

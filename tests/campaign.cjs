@@ -21,8 +21,8 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
   const results=await page.evaluate(()=>{
    const checks=[];const ok=(c,m)=>{if(!c)throw Error(m);checks.push(m);};
    coachSave({off:1,seen:{}});LOGI.on=false;__sw.cstart();
-   ok(CL.terr.length===128,'128 unique settlements including resettlement sites and mineral markets');
-   ok(new Set(CL.terr.map(t=>t.id)).size===128,'settlement IDs unique');
+   ok(CL.terr.length===102&&!CL.terr.some(t=>t.own==='free'&&t.kind!=='fort'&&t.kind!=='pass'&&t.kind!=='camp'),'102 settlements: the 26 unoccupied villages and resettlement sites are gone (t273)');
+   ok(new Set(CL.terr.map(t=>t.id)).size===CL.terr.length,'settlement IDs unique');
    ok(Object.keys(bfsDist(HOME,100)).length===128,'every settlement reachable by road');
    ok(NODES.every(n=>CT[n.terr]&&NODEK[n.k]),'every resource site has a valid owner and type');
    ok(CL.links.every(([a,b])=>CADJ[a].includes(b)&&CADJ[b].includes(a)),'roads bidirectional');

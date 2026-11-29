@@ -29,9 +29,12 @@ function tnIsGoneDef(t){return t&&t.own==='free'&&t.kind!=='fort'&&t.kind!=='pas
 {const keep=[];for(const t of CL.terr){if(tnIsGoneDef(t))TN.gone.add(t.id);else keep.push(t);}CL.terr.length=0;CL.terr.push(...keep);
   const nb={};for(const [a,b]of CL.links){if(TN.gone.has(a)&&!TN.gone.has(b))(nb[a]=nb[a]||[]).push(b);if(TN.gone.has(b)&&!TN.gone.has(a))(nb[b]=nb[b]||[]).push(a);}
   const has=new Set(CL.links.filter(([a,b])=>!TN.gone.has(a)&&!TN.gone.has(b)).map(([a,b])=>a<b?a+'|'+b:b+'|'+a));const links=[...has].map(k=>k.split('|'));
-  for(const g in nb){const L=[...new Set(nb[g])];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const k=L[i]<L[j]?L[i]+'|'+L[j]:L[j]+'|'+L[i];if(!has.has(k)){has.add(k);links.push(k.split('|'));}}}
+  const A={};const lk=(a,b)=>{(A[a]=A[a]||new Set()).add(b);(A[b]=A[b]||new Set()).add(a);};for(const [a,b]of links)lk(a,b);
+  // bridge across a removed village only where its neighbours would otherwise lose touch (no road within two hops)
+  for(const g of Object.keys(nb).sort()){const L=[...new Set(nb[g])].sort();for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j],k=a+'|'+b;if(has.has(k))continue;const Na=A[a]||new Set();if([...Na].some(x=>x===b||(A[x]&&A[x].has(b))))continue;has.add(k);links.push([a,b]);lk(a,b);}}
   CL.links.length=0;CL.links.push(...links);for(const id in CADJ)CADJ[id]=[];for(const [a,b]of CL.links){(CADJ[a]=CADJ[a]||[]).push(b);(CADJ[b]=CADJ[b]||[]).push(a);}
   for(const g of TN.gone)CADJ[g]=[];}
+if(!CL.fac.gone)CL.fac.gone={zh:'散居',en:'Scattered',ch:'散'};// removed hamlets (a tribe whose seat was one of them is now scattered on the land)
 function tnGoneStub(id){const t=CT[id];CG.T[id]={own:'gone',pop:0,prosp:0,bld:{farm:0,market:0,smithy:0,stable:0,wall:0,tower:0},build:null,str:0,raided:0,fest:0};try{econInit(id);ensureBld(id);}catch(e){}CG.T[id].pop=0;}
 {const old=newCG;newCG=function(){const r=old.apply(this,arguments);try{const C=r&&r.T?r:CG;if(C&&C.T){const save=CG;CG=C;for(const id of TN.gone)if(!C.T[id])tnGoneStub(id);for(const id of TN.gone){C.T[id].own='gone';C.T[id].pop=0;}CG=save;}}catch(e){console.error('tn newCG',e);}return r;};}
 // ------------------------------------------------------------------ state
@@ -92,7 +95,6 @@ function tnPresence(){const S=CG.tn;if(!S||!TL.ready)return new Uint8Array(0);le
 function tnPresent(n){return !!tnPresence()[n.t];}
 function tnGuard(n){let g=TN.GUARD[n.lv]||0;for(const p of CG.sn?.posts||[])if(!p.cut&&tlDt(p.t,n.t)<=2)g+=snGuard(p);if(typeof rtArmyPow==='function')g+=rtArmyPow(n.t,2);const h=TL.town[HOME];if(h!=null&&tlDt(h,n.t)<=4)g+=120;return Math.round(g);}
 function tnEnemyDist(t){let d=999;for(const id in CG.T){const o=CG.T[id].own;if(o!=='xia'&&o!=='jin')continue;const q=TL.town[id];if(q!=null)d=Math.min(d,tlDt(q,t));}return d;}
-function tnExposed(n){return n.lv>0&&tnGuard(n)<60&&tnEnemyDist(n.t)<=30;}
 // ------------------------------------------------------------------ actions
 function tnCanWork(n,lv){lv=lv||n.lv+1;if(lv>3)return ['已是堡垒','already a fort'];if(n.lv===0&&!tnPresent(n))return ['附近须有清河的兵力：清河、己方城寨、补给站/营寨或部曲','needs a Qinghe presence nearby: Qinghe, a held fort, a supply post/camp or a band'];
   if(!canAfford(TN.COST[lv]))return ['物资不足','not enough supplies'];return null;}
@@ -128,24 +130,23 @@ function tnDrawOne(g,n,sc,L){const q=tnScr(n);if(q.x<-110||q.x>VW+110||q.y<-110|
   if(ks.back)naDraw(g,ks.back);naDraw(g,ks.node);if(ks.front)naDraw(g,ks.front);
   if(sel){g.strokeStyle='#caa44d';g.lineWidth=2;g.beginPath();g.ellipse(0,10,40,21,0,0,TAU);g.stroke();}
   if(n.lv){const fx=-40;g.strokeStyle='#6a6550';g.lineWidth=1.1;g.beginPath();g.moveTo(fx,4);g.lineTo(fx,-30);g.stroke();g.fillStyle=MAP_INK?.qh||'#d89a20';g.fillRect(fx,-30,13,15);g.strokeStyle='#d9cca3';g.strokeRect(fx,-30,13,15);g.font='bold 10px serif';g.textAlign='center';g.fillStyle='#fff0cd';g.fillText('清',fx+6.5,-19);}
-  const exp=n.lv&&tnExposed(n);if(exp&&(L==='threat'||sel)){g.strokeStyle='rgba(200,40,24,.9)';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.ellipse(0,10,46,25,0,0,TAU);g.stroke();g.setLineDash([]);}
-  if(CC.z>1.05||sel||n.lv){const K=TN_K[n.k],label=`${n.zh&&n.src!=='land'?n.zh:Tz(K.zh,K.en)}${n.lv?' · '+Tz(...TN.LV[n.lv]):''}${exp&&L==='threat'?' · '+Tz('无备','exposed'):''}`;g.font='bold 8.5px "Noto Serif SC",serif';g.textAlign='center';const w=g.measureText(label).width+10;
-    g.fillStyle=exp&&L==='threat'?'rgba(120,24,14,.9)':n.lv?'rgba(52,40,20,.86)':'rgba(246,239,214,.86)';g.beginPath();g.roundRect(-w/2,26,w,13,3);g.fill();g.fillStyle=n.lv?'#ffe0a0':'#3e3a2c';if(exp&&L==='threat')g.fillStyle='#ffd8c0';g.fillText(label,0,36);}
+  if(CC.z>1.05||sel||n.lv){const K=TN_K[n.k],label=`${n.zh&&n.src!=='land'?n.zh:Tz(K.zh,K.en)}${n.lv?' · '+Tz(...TN.LV[n.lv]):''}`;g.font='bold 8.5px "Noto Serif SC",serif';g.textAlign='center';const w=g.measureText(label).width+10;
+    g.fillStyle=n.lv?'rgba(52,40,20,.86)':'rgba(246,239,214,.86)';g.beginPath();g.roundRect(-w/2,26,w,13,3);g.fill();g.fillStyle=n.lv?'#ffe0a0':'#3e3a2c';g.fillText(label,0,36);}
   g.restore();}
 drawNodes=function(g){if(!CG)return;const S=tnState();if(!S||!S.gen||!naReady())return;const sc=iconScale()*(CC.z<.8?.8:1),L=typeof rsLayer==='function'?rsLayer():null;
   const vis=S.nodes.filter(n=>{const q=tnScr(n);return q.x>-110&&q.x<VW+110&&q.y>-110&&q.y<VH+110;}).sort((a,b)=>a.t-b.t);
   // far out, only held nodes and every other wild one keep the scroll readable
   for(const n of vis){if(CC.z<.7&&!n.lv&&siH('tnz',n.t)<.5)continue;tnDrawOne(g,n,sc,L);}};
-{const old=campPick;campPick=function(sx,sy){const h=old.apply(this,arguments);if(h&&(h.a||h.post!=null||h.bd))return h;try{const S=CG&&CG.tn;if(S&&S.gen&&TL.ready){const sc=iconScale();let best=null,bd=26*sc;for(const n of S.nodes){const q=tnScr(n),d=Math.hypot(q.x-sx,q.y+4*sc-sy);if(d<bd){bd=d;best={tn:n.id};}}
+{const old=campPick;campPick=function(sx,sy){let h=old.apply(this,arguments);if(h&&h.n!=null){/* the old small resource icons are no longer drawn: never pick them */h=null;const sc=iconScale();let bd=30*sc;for(const t of CL.terr){const p=tPos(t.id),s=c2s(p.x,p.y),d=Math.hypot(s.x-sx,s.y-sy);if(d<bd){bd=d;h={t:t.id};}}}if(h&&(h.a||h.post!=null||h.bd))return h;try{const S=CG&&CG.tn;if(S&&S.gen&&TL.ready){const sc=iconScale();let best=null,bd=26*sc;for(const n of S.nodes){const q=tnScr(n),d=Math.hypot(q.x-sx,q.y+4*sc-sy);if(d<bd){bd=d;best={tn:n.id};}}
   if(best&&(!h||!h.t||bd<14*sc))return best;}}catch(e){}return h;};}
-if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(CG&&CG.tn)k+='|tn'+TN.ver+(CSEL&&CSEL.tn?'s'+CSEL.tn:'')+(typeof rsLayer==='function'?rsLayer():'');}catch(e){}return k;};}
+if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(CG&&CG.tn)k+='|tn'+TN.ver+(CSEL&&CSEL.tn?'s'+CSEL.tn:'');}catch(e){}return k;};}
 // ------------------------------------------------------------------ the node card
 function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;const T=tlTer(n.t),pres=tnPresent(n),held=tnHeld().length;
   w.appendChild(rsEl('div','sw-h',`${n.zh&&n.src!=='land'?Ts(n.zh,n.en):Ts(K.zh,K.en)} · ${Ts(...TN.LV[n.lv])}`));
-  const y=n.lv?tnYield(n):TN_K[n.k].y,st=tnStock(n),exp=tnExposed(n),guard=tnGuard(n);
+  const y=n.lv?tnYield(n):TN_K[n.k].y,st=tnStock(n),guard=tnGuard(n);
   let p=`${n.was?Ts(`旧${n.was[0]}故地`,`where ${n.was[1]} stood`)+' · ':''}${Ts(T.zh,T.en)} · ${Ts('每月出产','monthly output')} <b>${tnYieldTxt(y)}</b>${n.lv?'':' '+Ts('（建工棚后）','(once worked)')}<br>`;
   if(n.lv){p+=`${Ts('存货','At the node')} <b>${st}</b>/${TN.CAP[n.lv]}${st?' ('+tnYieldTxt(n.st)+')':''}<br>${Ts('须车马运回清河','reaches Qinghe only by horse carriage')}${typeof carNodeNote==='function'?' · '+carNodeNote(n):''}<br>`;
-    p+=`${Ts('守备','Guard')} <b>${guard}</b>${exp?` · <b style="color:#ffb090">⚠ ${Ts('无备：敌骑来袭即失','exposed: raiders can take it')}</b>`:''} · ${Ts('每月用度','monthly upkeep')} ${tnUpkeepEach(n.lv,held)} ${Ts('银','silver')}`;}
+    p+=`${Ts('守备','Guard')} <b>${guard}</b> · ${Ts('每月用度','monthly upkeep')} ${tnUpkeepEach(n.lv,held)} ${Ts('银','silver')}`;}
   else p+=pres?'✓ '+Ts('清河兵力在侧，可建工棚','Qinghe has a presence here: a work camp can be raised'):'✕ '+Ts('附近无清河兵力：先设补给站、营寨或派部曲','no Qinghe presence nearby: build a post or camp, or send a band');
   if(n.lost&&!n.lv)p+=`<br><span class="tip">${Ts('曾被敌骑夺占','taken by raiders')} (${n.lost.mo})</span>`;
   w.appendChild(rsEl('div','sw-p',p));const row=rsEl('div','sw-row');row.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:6px';
@@ -157,4 +158,14 @@ function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;c
 if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const n=CG&&CG.tn&&CG.tn.nodes.find(x=>x.t===t);if(n)return tnCard(n);return old.apply(this,arguments);};}
 // supply posts cannot be raised on a node's own tile
 if(typeof snCanBuild==='function'){const old=snCanBuild;snCanBuild=function(k,t){if(CG&&CG.tn&&CG.tn.nodes.some(n=>n.t===t))return {ok:false,why:['此处为资源点','a resource node stands here']};return old.apply(this,arguments);};}
-window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnExposed,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,V:TN.V};
+window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,V:TN.V};
+// the settlement panel's "resource sites" box now lists the tile nodes around the settlement
+resourceSiteHelp=function(id,refresh){const box=document.createElement('div');box.className='wk';box.id='cResourceSites';const S=tnState(),c=TL.ready?TL.town[id]:null,R=id===HOME?7:5;
+  box.innerHTML=`<b style="color:#e8ce98">${T('周边资源点','Resource nodes nearby')}</b><p class="tip">${T('资源点在地图格上：附近有清河兵力即可建工棚；产出存在资源点，靠马车运回清河。','Nodes stand on map tiles: raise a work camp where Qinghe has a presence; output waits at the node until a horse carriage brings it to Qinghe.')}</p>`;
+  const list=S&&c!=null?S.nodes.filter(n=>tlDt(n.t,c)<=R).sort((a,b)=>b.lv-a.lv||tlDt(a.t,c)-tlDt(b.t,c)):[];
+  for(const n of list){const K=TN_K[n.k],row=document.createElement('div');row.className='wk';row.dataset.tnrow=n.id;
+    row.innerHTML=`<div><b>${T(n.zh&&n.src!=='land'?n.zh:K.zh,n.zh&&n.src!=='land'?n.en:K.en)}</b> · ${T(...TN.LV[n.lv])}</div><div class="tip">${tnYieldTxt(n.lv?tnYield(n):K.y)} ${Tz('/月','/ month')}${n.lv?` · ${Tz('存','held')} ${tnStock(n)}`:''}</div>`;
+    if(n.lv<3){const why=tnCanWork(n),c2=TN.COST[n.lv+1];const b=sbtn(n.lv?`升级：${snCostTxt(c2)}`:`建工棚：${snCostTxt(c2)}`,n.lv?`Upgrade: ${snCostTxt(c2)}`:`Work camp: ${snCostTxt(c2)}`,()=>{if(tnWork(n.id))refresh();},!why);b.dataset.tn=n.id;row.appendChild(b);}
+    const v=sbtn('在地图上看','Show on map',()=>{CSEL={tn:n.id};const p=tlXY(n.t);CC.tx=p.x-VW/2/CC.z;CC.ty=p.y-VH/2/CC.z;showCamp();campUI();},true);row.appendChild(v);box.appendChild(row);}
+  if(!list.length)box.insertAdjacentHTML('beforeend',`<div class="tip">${T('附近无资源点。','No resource nodes nearby.')}</div>`);return box;};
+{const old=drawTerr;drawTerr=function(g,id){if(TN.gone.has(id))return;return old.apply(this,arguments);};}

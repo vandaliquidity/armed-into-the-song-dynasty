@@ -23,16 +23,16 @@ const {startServer,browserOptions}=require('./server.cjs');
   ok(await page.evaluate(()=>!EDICT&&!CG.fav.q.length),'focused acknowledgement also works with Enter');
   await page.evaluate(()=>{issueEdict();edictStart();});await page.keyboard.press('Escape');
   ok(await page.evaluate(()=>MODE==='camp'&&!EDICT&&CG.fav.q.length===1),'leaving the ceremony preserves the unacknowledged edict for later');
-  const resource=await page.evaluate(()=>{coachSave({off:1,seen:{}});__sw.cstart();settleUI(HOME,'over');return{silver:CAMP.res.silver,timber:CG.T[HOME].st.timber,node:NODES.find(n=>n.terr===HOME&&n.k==='timber').id};});
-  await page.locator('#cResourceSites [data-out="'+resource.node+'"]').click();
-  const developed=await page.evaluate(nid=>({silver:CAMP.res.silver,timber:CG.T[HOME].st.timber,working:nodeOk(NODES.find(n=>n.id===nid)),yield:prodBreak(HOME).y.timber}),resource.node);
-  ok(developed.silver===resource.silver-40&&developed.timber===resource.timber-60,'outpost development costs exactly 40 silver and 60 timber');
-  ok(developed.working,'developed and supplied resource site is active');
+  // t273: resource sites are tile nodes around Qinghe (work camp 40 silver + 40 timber); output waits at the node and
+  // comes home by horse carriage each month instead of being granted into the stores at season end.
+  const resource=await page.evaluate(()=>{coachSave({off:1,seen:{}});__sw.cstart();settleUI(HOME,'over');const n=CG.tn.nodes.find(x=>!x.lv&&tnPresent(x)&&document.querySelector('#cResourceSites [data-tn="'+x.id+'"]'));return{silver:CAMP.res.silver,timber:CG.T[HOME].st.timber,node:n.id};});
+  await page.locator('#cResourceSites [data-tn="'+resource.node+'"]').click();
+  const developed=await page.evaluate(nid=>({silver:CAMP.res.silver,timber:CG.T[HOME].st.timber,lv:tnNode(nid).lv}),resource.node);
+  ok(developed.silver===resource.silver-40&&developed.timber===resource.timber-40,'a work camp costs exactly 40 silver and 40 timber');
+  ok(developed.lv===1,'the developed resource node is worked');
   await page.screenshot({path:'test-results/resource-site-help.png'});
-  const monthly=await page.evaluate(()=>{const before=CG.T[HOME].st.timber;CG.phase=3;endTurn();const first=CG.T[HOME].st.timber;CG.phase=3;endTurn();const second=CG.T[HOME].st.timber;CG.phase=3;endTurn();const used=Object.entries(CG.report.made||{}).reduce((sum,[k,n])=>sum+Math.ceil((RECIPE[k]?.timber||0)*n/100),0);return{before,first,second,after:CG.T[HOME].st.timber,used};});
-  ok(monthly.first===monthly.before&&monthly.second===monthly.before,'resource output is not granted early during months 1 and 2');
-  ok(monthly.after+monthly.used===monthly.before+developed.yield,'season end delivers full local output, accounting for workshop consumption');
-  ok(await page.evaluate(nid=>{SUPP.delete(HOME);const paused=!nodeOk(NODES.find(n=>n.id===nid));campRefresh();return paused;},resource.node),'cut-off resource sites pause production');
+  const monthly=await page.evaluate(nid=>{const n=tnNode(nid);n.st={};const C=carState();const h0=C.hauled;tnMonth(true);return{hauled:C.hauled-h0,trips:C.trips.length,left:tnStock(n)};},resource.node);
+  ok(monthly.trips>0&&monthly.hauled>0,'a month later the carriages bring the nodes\' output to Qinghe');
   ok(await page.evaluate(()=>treasuryContents(0,0).length===0&&treasuryContents(5,50).length===2&&treasuryContents(50,500).length>2),'visible treasury trays reflect the actual gold and silver reserves');
   await page.setViewportSize({width:1440,height:900});
   await page.evaluate(()=>{showCVil(HOME);cvilFocus('treasury',2.2);});await page.waitForTimeout(500);await page.screenshot({path:'test-results/treasury-cutaway.png'});
