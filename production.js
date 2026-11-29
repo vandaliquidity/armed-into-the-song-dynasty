@@ -33,6 +33,7 @@ function productionWorkers(id){
     if(r.k==='farm')m*=1+(d.trait==='farm'?.3:0)+P.grain+(s.canal?.15:0)+(decOn('farm')?.25:0)+(techOn('crop')?.15:0)+(s.canal2?.1:0);
     if(r.k==='mine')m*=((d.trait==='iron'?2.2:1)+P.iron*.1)*(techOn('smelt')?1.3:1);
     if(r.k==='stable')m*=d.trait==='horse'?2:1;if(r.k==='saltw')m*=d.trait==='salt'?1.5:1;
+    if(companionAt(id,'eng'))m*=1.25;
     const amount=Math.round(w.w*rate*m),extra=r.k==='stable'?Math.round(w.w*.4*m/season[sea]):0;
     b.y[res]+=amount-r.amt;if(r.k==='stable')b.y.hide+=extra-(r.ex||0);
     Object.assign(r,{w:w.w,need:w.need,amt:amount,ex:extra,sf:s.staff[r.k]??1});

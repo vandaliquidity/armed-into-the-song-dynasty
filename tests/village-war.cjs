@@ -25,9 +25,9 @@ const checks=await page.evaluate(async()=>{const checks=[],ok=(v,s)=>{if(!v)thro
  // village scene: events play, people and key people clickable
  showCVil(HOME);await W(600);ok(document.getElementById('vwBar')&&/comes home/.test(document.getElementById('vwBar').textContent),'entering Qinghe plays the homecoming first');
  await W(1500);ok(__vw.walk().some(w=>w.kind==='col')&&__vw.walk().some(w=>w.kind==='crowd'),'the column walks in past a cheering crowd');
- ok(['su','qm','smith'].every(k=>__vw.people().some(p=>p.k===k))&&__vw.people().some(p=>p.k==='vet')===!!nsGateVeteran(HOME),'Civic staff remain at their posts; veteran watch depends on an actual returning company');
+ ok(['qm','smith'].every(k=>__vw.people().some(p=>p.k===k))&&__vw.people().some(p=>p.k==='su')===companionAt(HOME,'medic')&&__vw.people().some(p=>p.k==='vet')===!!nsGateVeteran(HOME),'Civic staff remain at their posts; veteran watch depends on an actual returning company');
  document.getElementById('vwBar')?.remove();__vw.V.bar=null;__vw.V.queue=[];__vw.V.cam=null;
- const su=__vw.people()[0];CVIL.z=4;CVIL.fx=su.x;CVIL.fy=su.y;await W(300);ok(__vw.click(__vw.pick(su.x*CVIL._sc+CVIL._ox,(su.y-12)*CVIL._sc+CVIL._oy))&&/Sister Su/.test(document.getElementById('vwDlg').textContent),'clicking Sister Su opens her portrait, line and need');document.getElementById('vwDlg').remove();
+ const staff=__vw.people().find(p=>p.k==='qm');CVIL.z=4;CVIL.fx=staff.x;CVIL.fy=staff.y;await W(300);ok(__vw.click(__vw.pick(staff.x*CVIL._sc+CVIL._ox,(staff.y-12)*CVIL._sc+CVIL._oy))&&/Quartermaster/.test(document.getElementById('vwDlg').textContent),'clicking a present member of staff opens their portrait and needs');document.getElementById('vwDlg').remove();
  const pp=townScene().people[2];CVIL.fx=pp.x;CVIL.fy=pp.y;await W(250);const h=__vw.pick(pp.x*CVIL._sc+CVIL._ox,(pp.y-10)*CVIL._sc+CVIL._oy);ok(h&&(h.k==='villager'||h.k==='person'||h.k==='walker'),'villagers can be clicked');
  // ruins and repair
  v.dmg[HOME+':smithy']={k:'smithy',lv:2,mo:campaignMonth(),src:'raid'};s.bld.smithy=1;TOWN.scene=null;await W(300);ok(__vw.ruins(HOME).length===1,'a burned building is remembered as a ruin');

@@ -108,7 +108,7 @@ function tnCanWork(n,lv){lv=lv||n.lv+1;if(lv>3)return ['已是堡垒','already a
 function tnWork(id){const n=tnNode(id);if(!n||tnCanWork(n))return false;pay(tnCost(n));n.lv++;n.mo=campaignMonth();if(n.lv===1)CG.tn.stats.held++;const K=TN_K[n.k];
   cgLog('⛏',Ts(`${n.zh||K.zh}：${TN.LV[n.lv][0]}落成`,`${n.en||K.en}: ${TN.LV[n.lv][1].toLowerCase()} raised`));tnBump();saveGame();return true;}
 function tnAbandon(id){const n=tnNode(id);if(!n||!n.lv)return false;n.lv=0;n.st={};cgLog('✕',Ts(`放弃${n.zh||TN_K[n.k].zh}`,`Abandoned ${n.en||TN_K[n.k].en}`));tnBump();return true;}
-function tnYield(n){if(!n.lv)return {};const m=TN.MULT[n.lv],o={};for(const [k,v]of Object.entries(TN_K[n.k].y))o[k]=Math.max(1,Math.round(v*m));if(n.k==='timber'&&typeof fsTimberMult==='function'){const u=fsTimberMult(n.t);if(u<=0)return {};o.timber=Math.max(1,Math.round(o.timber*u));}return o;}
+function tnYield(n){if(!n.lv)return {};const site=typeof companionSite==='function'?companionSite('eng'):null,boost=site&&tlDt(n.t,TL.town[site])<=(site===HOME?7:5)?1.25:1,m=TN.MULT[n.lv]*boost,o={};for(const [k,v]of Object.entries(TN_K[n.k].y))o[k]=Math.max(1,Math.round(v*m));if(n.k==='timber'&&typeof fsTimberMult==='function'){const u=fsTimberMult(n.t);if(u<=0)return {};o.timber=Math.max(1,Math.round(o.timber*u));}return o;}
 function tnStock(n){return Object.values(n.st||{}).reduce((a,v)=>a+v,0);}
 function tnUpkeepEach(lv,held){return Math.round((TN.UP[lv]||0)*(1+TN.UPK*Math.max(0,held-1))*10)/10;}
 function tnUpkeep(){const H=tnHeld();let s=0;for(const n of H)s+=tnUpkeepEach(n.lv,H.length);return Math.round(s);}

@@ -57,9 +57,9 @@ function dynastyPay(id,c){if(!dynastyCanPay(id,c))return false;const need=Math.m
 function dynastyExchange(id,n=5){if(!dynastyPlanning()||!owned(id)||CG.T[id].st.gold<n)return false;CG.T[id].st.gold-=n;CAMP.res.silver+=n*10;saveGame();return true;}
 {const old=cpPrice;cpPrice=function(p,k,s){const v=old(p,k,s);return k==='gold'?(s==='buy'?Math.max(v,lotN(k)*12):Math.min(v,lotN(k)*10)):v;};}
 {const old=buyPrice;buyPrice=function(id,k){return k==='gold'?Math.max(old(id,k),60):old(id,k);};}
-{const old=sellPriceK;sellPriceK=function(id,k){return k==='gold'?Math.min(old(id,k),50):old(id,k);};}
+{const old=sellPriceK;sellPriceK=function(id,k){return k==='gold'?Math.min(old(id,k),marketLv(id)?50:40):old(id,k);};}
 {const old=buyRaw;buyRaw=function(id,k){if(k!=='gold')return old(id,k);const price=buyPrice(id,k);if(!canTrade(id,k)||CG.phase>1||CAMP.res.silver<price)return false;CAMP.res.silver-=price;CG.T[id].st.gold+=5;CG.stats.trade+=price;return true;};}
-{const old=sellRaw;sellRaw=function(id,k){if(k!=='gold')return old(id,k);if(!marketLv(id)||CG.phase>1||CG.T[id].st.gold<5)return false;CG.T[id].st.gold-=5;CAMP.res.silver+=sellPriceK(id,k);return true;};}
+
 {const old=canDeal;canDeal=function(p,k,side){return DY_GOODS[k]?false:old(p,k,side);};}
 {const old=canTrade;canTrade=function(id,k){return DY_GOODS[k]?false:old(id,k);};}
 function dynastyBuild(id,k){
@@ -74,7 +74,8 @@ function dynastyProduction(id,k){const s=CG.T[id],b=s.businesses[k],def=DY_BUSIN
  if(k==='arsenal'&&b.order==='cannon'){input={ore:45,timber:20,blackpowder:12};output={cannon:1,shot:10};}
  if(k==='arsenal'&&b.order==='shot'){input={ore:12,blackpowder:8};output={shot:20};}
  if(typeof REALM_ORDERS!=='undefined'&&REALM_ORDERS[k]?.[b.order]){input=REALM_ORDERS[k][b.order].input;output=REALM_ORDERS[k][b.order].output;}
- const scale=Math.min(factor,...Object.entries(input).map(([r,v])=>(s.st[r]||0)/v));
+ const capacity=factor*(typeof companionProductionRate==='function'?companionProductionRate(id):1);
+ const scale=Math.min(capacity,...Object.entries(input).map(([r,v])=>(s.st[r]||0)/v));
  return {input,output,scale:Math.floor(Math.max(0,scale)*100)/100,workers:lab?.work||0,wage:Math.ceil(def.wage*factor),blocked:k==='arsenal'&&['cannon','heavycannon'].includes(b.order)&&!dynastyState().siegecraft};
 }
 function dynastyNearest(id,max=4){if(!careFriendly(id))return null;const q=[[id]],seen=new Set([id]);for(const path of q){const at=path[path.length-1];if(owned(at))return {to:at,path};if(path.length>max)continue;for(const n of [...(CADJ[at]||[])].sort())if(!seen.has(n)&&careFriendly(n)){seen.add(n);q.push([...path,n]);}}return null;}

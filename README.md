@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v0.94 — Village Duties
+
+Fit companions physically present in an owned settlement provide local benefits. Stationed Sister Su adds 15 percentage points to wounded recovery and 15% to local defensive strength and defending troop endurance. Big Ma adds 25% to staffed production, workshop capacity and nearby worked resource nodes; extra manufactured output still consumes its recipe inputs. The field medic continues to help her own banner rather than an absent town's hospital. Injured companions cannot provide village bonuses.
+
+Garrisoned military opens compact officer rows with Station here / Rejoin banner actions. Posted officers stay when the army leaves; rejoining requires a banner physically at the village. In the village, companions use built facilities and collision-checked routes. Su is no longer an always-present hospital NPC. Actual garrison troops and banners at the town stand in ordered ranks on clear ground inside the walls; the roaming veteran figures join these formations instead.
+
+Trade now offers roadside sales before a market is built, at 20% below the established market's spot price. Choose the resource and quantity; only that village's stock is debited. An established market immediately gives better quotes. The form is available in the current adviser-led Trade screen and manual markets.
+
+Checks include `garrison-duty.cjs`, `roadside-sales.cjs`, `supply-companions.cjs`, `medical.cjs`, `production.cjs`, `village-war.cjs`, `dynasty.cjs` and `opening-woods.cjs`, with desktop/phone controls and village screenshots.
+
 ### v0.93 — Homeward March
 
 Selecting a settlement opens a compact menu: Enter village, Production and Garrisoned military. Production uses the existing management screen for the selected owned settlement; other known settlements expose local stocks. Garrison details open on request and list local companies and banners physically at that town. The map selection no longer repeats store inventories, political panels, trade notes or management links. Resource nodes retain their own controls.

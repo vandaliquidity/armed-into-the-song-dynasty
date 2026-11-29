@@ -33,7 +33,7 @@ function frName(id){const c=frCamp(id)||CT[id];return [c.zh,c.en];}
 function frHit(o){return o==='qh'||o==='song'||o==='free';}
 function frXiaSources(){return Object.keys(CG.T).filter(id=>CG.T[id].own==='xia'&&(CG.T[id].str||0)>=120&&CADJ[id].some(n=>frHit(CG.T[n].own)));}
 function frDef(id){const s=CG.T[id];let d=s.own==='qh'?garrison(id):s.own==='song'?(s.songGarrison?.men||0):Math.min(120,s.str||40);
-  const k=CT[id].kind,f=(k==='city'?1.8:k==='fort'||k==='pass'?1.5:k==='town'?1.2:1)*(1+(s.bld?.wall||0)*.15);return {men:d,v:Math.round(d*f)};}
+  const k=CT[id].kind,f=(k==='city'?1.8:k==='fort'||k==='pass'?1.5:k==='town'?1.2:1)*(1+(s.bld?.wall||0)*.15);return {men:d,v:Math.round(d*f*(typeof companionDefence==='function'?companionDefence(id):1))};}
 function frGeo(a,b){const A=frCamp(a)||CT[a],B=frCamp(b)||CT[b];return Math.hypot((A.lon-B.lon)*.82,A.lat-B.lat);}
 function frTargets(tr,src){const ids=raidNeighbours(src,tr).filter(id=>CG.T[id]&&frHit(CG.T[id].own));
   return ids.filter(id=>CT[id].kind!=='city'||frDef(id).men<60).map(id=>{const s=CG.T[id],D=frDef(id);const val=(10+(s.prosp||0)*.5+(s.pop||0)/150+(s.own==='qh'?10:0))*(s.own==='free'?.5:1);return {id,sc:val/(1+D.v/60)};}).sort((a,b)=>b.sc-a.sc||a.id.localeCompare(b.id));}

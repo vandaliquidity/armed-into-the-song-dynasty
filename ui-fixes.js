@@ -55,7 +55,7 @@ function compoundRows(host,refresh){const head=document.createElement('div');hea
   const foot=d.querySelector('.management-footer');if(foot)foot.parentElement.insertBefore(box,foot);else d.appendChild(box);}}catch(e){}return r;};}
 // Trade: the three nearest markets open; farther ones fold to their heading (click to open) instead of a wall of buy buttons.
 let MKT_OPEN={};
-function marketFold(){const d=$('cDynasty');if(!d)return;const rows=[...d.querySelectorAll('.dy-market-row')];rows.forEach((row,i)=>{const h=row.querySelector('h3');if(!h||row.dataset.fold)return;row.dataset.fold=1;
+function marketFold(){const d=$('cDynasty');if(!d)return;const rows=[...d.querySelectorAll('.dy-market-row:not(.roadside-sales)')];rows.forEach((row,i)=>{const h=row.querySelector('h3');if(!h||row.dataset.fold)return;row.dataset.fold=1;
   const key=h.textContent.split(' ')[0],btns=[...row.querySelectorAll('button')];if(!btns.length)return;const set=on=>{btns.forEach(b=>b.style.display=on?'':'none');h.querySelector('.sw-mk')&&(h.querySelector('.sw-mk').textContent=on?' ▾':` ▸ ${btns.length} ${Tz('种货','goods')}`);};
   const mk=document.createElement('span');mk.className='sw-mk';mk.style.cssText='color:#f4d27a;font-size:12px';h.appendChild(mk);h.style.cursor='pointer';const open=MKT_OPEN[key]??(i<3);set(open);
   h.onclick=()=>{MKT_OPEN[key]=btns[0].style.display==='none';set(MKT_OPEN[key]);};});}

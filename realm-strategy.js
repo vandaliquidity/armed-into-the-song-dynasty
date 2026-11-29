@@ -43,6 +43,7 @@ function bdNear(b,R){return CL.terr.filter(t=>CG.T[t.id]&&bdDist(b,t.id)<=R).sor
 function bdPow(us){let n=0;for(const u of us)n+=u.men*(UT[u.type]?.pow||1)*(1-(u.wnd||0)/Math.max(1,u.men+(u.wnd||0)));return n;}
 // defenders of a territory: its garrison plus any band standing there
 function bdHere(id){const us=unitsAt(id);for(const a of CG.armies||[])if(a.loc===id&&(typeof tlArmyTile!=='function'||tlArmyTile(a)===TL.town[id]))us.push(...armyUnits(a));return [...new Map(us.map(u=>[u.id,u])).values()];}
+function bdDefPow(id){return bdPow(bdHere(id))*(typeof companionDefence==='function'?companionDefence(id):1);}
 function bdStr(b){return b.men*1.25;} // mountain palisades: one bandit behind his stockade is worth more than in the open
 function bdBase(b){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null;
  for(const id of ids){const units=bdHere(id),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id,pow,units};}
@@ -52,13 +53,13 @@ function bdBase(b){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null
  if(!approaches.some(t=>{const p=tlPath(at,t);return p&&p.cost<=TL.MP;}))continue;const units=armyUnits(a).filter(u=>u.men>0),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id:a.loc,army:a.id,pow,units};}}
  return best;}
 // raid target: the juiciest reachable village, Qinghe's own first (Song towns have walls and their own troops)
-function bdTarget(b){let best=null,bs=0;for(const id of raidNeighbours(b.id,'bandit')){const o=CG.T[id].own;if(o!=='qh'&&o!=='song')continue;const def=o==='qh'?bdPow(bdHere(id)):300;const sc=(o==='qh'?2:1)/(1+def/bdStr(b))/(1+bdDist(b,id));if(sc>bs){bs=sc;best=id;}}return best;}
+function bdTarget(b){let best=null,bs=0;for(const id of raidNeighbours(b.id,'bandit')){const o=CG.T[id].own;if(o!=='qh'&&o!=='song')continue;const def=o==='qh'?bdDefPow(id):300;const sc=(o==='qh'?2:1)/(1+def/bdStr(b))/(1+bdDist(b,id));if(sc>bs){bs=sc;best=id;}}return best;}
 function bdTick(lines){const B=bdState();for(const b of B.list){const d=bdDef(b.id);
   if(!bdActive(b)){if(++b.cleared>=BD.RESPAWN){b.men=40;b.cleared=0;lines.push(['🏴',Ts(`${d.zh}又聚起了亡命之徒`,`Outlaws gather again at ${d.en}`)]);}continue;}
   b.men=Math.min(BD.CAP,b.men+BD.GROW);if(b.quiet>0){b.quiet--;continue;}
   if(campaignMonth()<=BD.GRACE)continue; // the bands size up a new lord for two seasons before striking
   const tg=bdTarget(b);if(!tg)continue;const s=CG.T[tg];
-  if(s.own==='qh'){const def=bdPow(bdHere(tg));if(def>=bdStr(b)*.9){lines.push(['🛡',Ts(`${d.zh}窥伺${CT[tg].zh}，见守军严整而退`,`${d.en} eyed ${CT[tg].en} but the garrison was ready`)]);continue;}
+  if(s.own==='qh'){const def=bdDefPow(tg);if(def>=bdStr(b)*.9){lines.push(['🛡',Ts(`${d.zh}窥伺${CT[tg].zh}，见守军严整而退`,`${d.en} eyed ${CT[tg].en} but the garrison was ready`)]);continue;}
     const g=Math.min(s.st.grain||0,Math.round(b.men*.6)),sv=Math.min(tg===HOME?CAMP.res.silver:s.st.silver||0,Math.round(b.men*.15));s.st.grain=(s.st.grain||0)-g;if(tg===HOME)CAMP.res.silver-=sv;else s.st.silver=(s.st.silver||0)-sv;s.raided=true;b.raids++;b.men+=4;
     lines.push(['🔥',Ts(`${d.zh}劫掠${CT[tg].zh}：失粮${g}、银${sv}`,`${d.en} raided ${CT[tg].en}: lost ${g} grain and ${sv} silver`)]);}
   else if(s.own==='song'){s.prosp=Math.max(0,(s.prosp||0)-3);b.raids++;const k=sfOf(tg);if(k)lines.push(['🔥',Ts(`${d.zh}骚扰宋境${CT[tg].zh}（${SF_DEF[k].zh}辖）`,`${d.en} harried Song ${CT[tg].en} (${SF_DEF[k].en})`)]);}}}
