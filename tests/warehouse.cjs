@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const {startServer,browserOptions}=require('./server.cjs');
-// v0.79 (t277) pallet warehouse: 2.5D unit blocks (50 units each, 3x3x4 per pallet) follow the ledger; porters lift the top
+// v0.80 (t277) pallet warehouse: 2.5D unit blocks (50 units each, 3x3x4 per pallet) follow the ledger; porters lift the top
 // block off when stock falls and set one on top when it rises; storehouse levels 0-3 = open yard, two halls, 2 floors, 3 floors.
 (async()=>{const {server,url}=await startServer();let b;try{b=await chromium.launch(browserOptions());const p=await b.newPage({viewport:{width:1440,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.stack));await p.goto(url,{waitUntil:'load'});
  await p.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady,null,{timeout:90000});

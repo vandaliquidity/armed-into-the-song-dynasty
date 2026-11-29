@@ -1,5 +1,5 @@
 'use strict';
-// v0.79 (t277) The storehouse becomes a plain pallet warehouse. The painted storehouse (forge, anvil, tool racks...) is
+// v0.80 (t277) The storehouse becomes a plain pallet warehouse. The painted storehouse (forge, anvil, tool racks...) is
 // gone: the store plot holds open Song timber halls with nothing but wooden pallets, one good per pallet. Goods are drawn
 // as 2.5D unit blocks (sacks, log bundles, dressed stone, crates of ore/coal, tea bricks, bolts of cloth, hides...) that
 // stack like bricks: 3x3 per layer, up to 4 layers (36 blocks a pallet); one block = 50 units (WH.UPB). A good that

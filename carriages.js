@@ -88,4 +88,4 @@ function carPanel(){const C=carState(),w=rsEl('div','sw-card');w.id='carPanel';w
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.car&&CG&&CG.tn){const w=rsEl('div');w.appendChild(carPanel());return w;}return old.apply(this,arguments);};}
 window.__car={CAR,carState,carMax,carBuild,carBuildYard,carMonth,carReach,carStranded,carStrandedSum,carPanel,carFree,carTradeUsed,V:CAR.V};
-// (the storehouse drawing moved to warehouse.js in v0.79)
+// (the storehouse drawing moved to warehouse.js in v0.80)
