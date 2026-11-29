@@ -46,18 +46,29 @@ const FR_MEMO={k:null,risk:{},src:null};function frMemo(){const k=campaignMonth(
 function frRiskM(id){const M=frMemo();return id in M.risk?M.risk[id]:(M.risk[id]=frRisk(id));}
 function frSrcM(){const M=frMemo();return M.src||(M.src=frXiaSources());}
 // ---- a raid
+// A raid cannot call the purchasing/supply helpers: those may draw from the
+// realm. Raw goods are here in this settlement; Qinghe holds the central silver.
+function frTakeLocal(id,k,want){
+ const s=CG.T[id];if(!s||!(want>0))return 0;
+ const box=k==='silver'&&id===HOME&&s.own==='qh'?CAMP.res:s.st;
+ if(!box)return 0;const n=Math.min(Math.max(0,Math.floor(box[k]||0)),Math.max(0,Math.floor(want)));box[k]=Math.max(0,(box[k]||0)-n);return n;
+}
 function frLoot(id,men,h){const s=CG.T[id],L={grain:0,silver:0,horse:0,hide:0,cap:0,burn:null};
-  if(s.own==='qh'){L.grain=take(id,'grain',Math.round(Math.min((s.st.grain||0)*.35,men*2)),false)||0;L.horse=take(id,'horse',Math.round(Math.min((s.st.horse||0)*.4,men*.1)),false)||0;L.hide=take(id,'hide',Math.round(Math.min((s.st.hide||0)*.4,men*.3)),false)||0;
-    if(id===HOME||CT[id].kind!=='village'){L.silver=Math.round(Math.min((CAMP.res.silver||0)*.05,70));CAMP.res.silver-=L.silver;}
-    const ks=Object.keys(s.bld||{}).filter(k=>k!=='wall'&&s.bld[k]>0).sort();if(ks.length&&h<.6){L.burn=ks[Math.floor(h*ks.length/.6)%ks.length];s.bld[L.burn]--;}s.raided=1;}
-  else{for(const [k,n]of Object.entries({grain:Math.round(men*1.2),silver:Math.round(10+(s.prosp||0)*.4),horse:Math.round(men*.05)})){L[k]=Math.min(s.st?.[k]||0,n);if(s.st)s.st[k]=(s.st[k]||0)-L[k];}}
-  L.cap=Math.min(Math.max(0,(s.pop||0)-50),Math.round((s.pop||0)*.03));s.pop=Math.max(0,(s.pop||0)-L.cap);s.prosp=Math.max(0,(s.prosp||0)-10);if(s.own==='song'&&s.songGarrison)s.songGarrison.men=Math.round(s.songGarrison.men*.85);return L;}
-function frRaid(F,tr,src,id,men,lines,R){if(!raidAdjacent(src,id,tr)||tr==='xia'&&CG.T[src]?.own!=='xia'||!CG.T[id]||!frHit(CG.T[id].own))return null;const s=CG.T[id],D=frDef(id),h1=siH('fd',id,F.mo,R),h2=siH('fa',src,F.mo,R),mo=F.mo,T=FR_TRIBE[tr],nm=CT[id];
+ if(s.own==='qh'){
+  L.grain=frTakeLocal(id,'grain',Math.round(Math.min((s.st.grain||0)*.35,men*2)));
+  L.horse=frTakeLocal(id,'horse',Math.round(Math.min((s.st.horse||0)*.4,men*.1)));
+  L.hide=frTakeLocal(id,'hide',Math.round(Math.min((s.st.hide||0)*.4,men*.3)));
+  const silver=id===HOME?CAMP.res.silver||0:s.st.silver||0;L.silver=frTakeLocal(id,'silver',Math.min(silver*.05,70));
+  const ks=Object.keys(s.bld||{}).filter(k=>k!=='wall'&&s.bld[k]>0).sort();if(ks.length&&h<.6){L.burn=ks[Math.floor(h*ks.length/.6)%ks.length];s.bld[L.burn]--;}s.raided=1;
+ }else for(const [k,n]of Object.entries({grain:Math.round(men*1.2),silver:Math.round(10+(s.prosp||0)*.4),horse:Math.round(men*.05)}))L[k]=frTakeLocal(id,k,n);
+ L.cap=Math.min(Math.max(0,(s.pop||0)-50),Math.round((s.pop||0)*.03));s.pop=Math.max(0,(s.pop||0)-L.cap);s.prosp=Math.max(0,(s.prosp||0)-10);if(s.own==='song'&&s.songGarrison)s.songGarrison.men=Math.round(s.songGarrison.men*.85);return L;
+}
+function frRaid(F,tr,src,id,men,lines,R){if(!raidAdjacent(src,id,tr)||tr==='xia'&&CG.T[src]?.own!=='xia'||!CG.T[id]||!frHit(CG.T[id].own))return null;const trip=R&&typeof R==='object'?R:null,key=trip?trip.id:R,s=CG.T[id],D=frDef(id),h1=siH('fd',id,F.mo,key),h2=siH('fa',src,F.mo,key),mo=F.mo,T=FR_TRIBE[tr],nm=CT[id];
   men=Math.min(men,typeof frontierAvailable==='function'?frontierAvailable(F,tr,src):men);if(men<40)return null;const A=men*(.85+.3*h2)*1.25,Dv=D.v*(.85+.3*h1),b={id:F.id++,tr,src,to:id,men,mo,own:s.own,k:s.own==='song'?sfOf(id):null};F.stats.raids++;
   if(Dv>=A){b.res='repelled';b.men=Math.round(men*.6);if(tr==='xia')CG.T[src].str=Math.max(0,CG.T[src].str-Math.round(men*.4));else F.camps[src].men=Math.max(60,F.camps[src].men-Math.round(men*.4));F.stats.repelled++;
     if(s.own==='qh'){const T2=stState();T2.qren=(T2.qren||0)+3;CAMP.res.rep=(CAMP.res.rep||0)+1;for(const u of unitsAt(id))u.men=Math.max(10,Math.round(u.men*.97));}else if(s.own==='song'&&s.songGarrison)s.songGarrison.men=Math.round(s.songGarrison.men*.92);
     lines.push(['🛡',Ts(`${T.zh2}${men}来掠${nm.zh}，为守军击退`,`${men} ${T.en2} rode on ${nm.en} and were driven off by the garrison`)]);}
-  else{b.res='looted';b.loot=frLoot(id,men,siH('fl',id,mo,R));F.stats.looted++;if(typeof frontierRaidLoot==='function')frontierRaidLoot(F,tr,src,b.loot);
+  else{b.res='looted';b.loot=frLoot(id,men,siH('fl',id,mo,key));F.stats.looted++;if(!trip?.travelling&&typeof frontierRaidLoot==='function')frontierRaidLoot(F,tr,src,b.loot);
     const L=b.loot,gz=[],ge=[];if(L.grain){gz.push(`粮${L.grain}`);ge.push(`${L.grain} grain`);}if(L.silver){gz.push(`银${L.silver}`);ge.push(`${L.silver} silver`);}if(L.horse){gz.push(`马${L.horse}`);ge.push(`${L.horse} horses`);}if(L.hide){gz.push(`皮${L.hide}`);ge.push(`${L.hide} hides`);}if(L.cap){gz.push(`掳走${L.cap}口`);ge.push(`${L.cap} captives`);}
     const dn=L.burn&&typeof DEV!=='undefined'&&DEV[L.burn]?DEV[L.burn]:{zh:L.burn,en:L.burn},bz=L.burn?`，焚其${dn.zh}`:'',be=L.burn?`, burned the ${String(dn.en).toLowerCase()}`:'';
     lines.push(['🔥',Ts(`${T.zh2}${men}劫掠${nm.zh}：${gz.join('、')}${bz}`,`${men} ${T.en2} looted ${nm.en}: ${ge.join(', ')}${be}`)]);}

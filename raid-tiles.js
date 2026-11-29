@@ -4,7 +4,7 @@
 // a moving convoy, a herd, or a border village. A cut post breaks supply and trade beyond it until rebuilt. Bands are
 // seen only inside your vision (towns, posts, armies); a Song band that comes within 2 tiles of a raider's path that
 // month intercepts it and takes back the loot. The Threat layer shows the fog, raider vision and their paths.
-const RT={V:'t268',ANIM:3.5,t0:null,BM:30,REACH:80,INT:2,MAXB:8,vis:null,vsig:'',fog:null,fsig:'',legacy:0};
+const RT={V:'t291',ANIM:5,t0:null,BM:12,STEPS:6,LOAD_BM:8,LOAD_STEPS:4,REACH:80,INT:2,MAXB:8,vis:null,vsig:'',fog:null,fsig:'',legacy:0};
 const RT_TR={xia:FR_TRIBE.xia,qiang:FR_TRIBE.qiang,
   bandit:{zh:'山贼',en:'Bandits',zh2:'山贼',en2:'bandits',col:'#6a4a2a',spr:'xia_foot',ch:'贼'},
   jin:{zh:'金',en:'Jin',zh2:'金骑',en2:'Jin horsemen',col:'#3a3a48',spr:'xia_iron',ch:'金'}};
@@ -47,40 +47,67 @@ function rtExtra(lines){const mo=campaignMonth();if(mo<FR.START)return;
   const posts=(CG.sn?.posts||[]).filter(p=>!p.cut);if(!posts.length)return;const ang=(CG.lv?.anger?.jin||0)*.05;
   for(const id of Object.keys(CG.T).filter(x=>CG.T[x].own==='jin').sort()){const t=TL.town[id];if(t==null||!posts.some(p=>tlDt(p.t,t)<=14))continue;if(siH('rtj',id,mo)<.12+ang)rtSpawn('jin',id,90+Math.round(siH('rtjm',id,mo)*80),lines,0);}}
 {const old=frMonth;frMonth=function(lines){const F=CG&&CG.fr,was=F&&F.mo===campaignMonth()&&F.ran;const r=old.apply(this,arguments);try{if(CG&&!was&&!RT.legacy&&tlEnsure())rtExtra(lines);}catch(e){console.error('rt extra',e);}return r;};}
+// Cargo is a finite local inventory, not access to the realm's purchasing pool.
+const RT_CARGO=['grain','silver','horse','hide','ore','timber','cloth','gold','cap'];
+function rtHasLoad(b){return RT_CARGO.some(k=>(b.loot?.[k]||0)>0)||(CG.lv?.herds||[]).some(h=>h.with===b.id);}
+function rtLimits(b){return b.st==='back'&&rtHasLoad(b)?{points:RT.LOAD_BM,tiles:RT.LOAD_STEPS}:{points:RT.BM,tiles:RT.STEPS};}
+function rtEtaMonths(b){const limit=rtLimits(b);let mo=0,at=b.t,i=0;
+ while(i<b.path.length){let spent=0,steps=0,start=i;while(i<b.path.length&&steps<limit.tiles){const n=b.path[i],c=tlStepCost(at,n);if(!Number.isFinite(c)||c>limit.points)return Infinity;if(spent+c>limit.points+1e-6)break;spent+=c;at=n;i++;steps++;}if(i===start)return Infinity;mo++;}return mo;
+}
+function rtTakeCargo(box,capacity){const loot={};if(!box)return loot;let room=Math.max(0,Math.floor(capacity));
+ for(const k of RT_CARGO){if(k==='cap')continue;const n=Math.min(room,Math.max(0,Math.floor(box[k]||0)));if(n){box[k]-=n;loot[k]=n;room-=n;}if(!room)break;}return loot;
+}
+function rtAddCargo(b,goods){b.loot=b.loot||{};for(const k of RT_CARGO)if(goods?.[k]>0)b.loot[k]=(b.loot[k]||0)+goods[k];}
+function rtRecoverCargo(b,a){const L=b.loot;if(!L||b.lootRecovered)return;
+ const origin=L.origin,home=origin&&CG.T[origin]&&['qh','song'].includes(CG.T[origin].own)?origin:a.loc&&owned(a.loc)?a.loc:HOME,s=CG.T[home];
+ for(const k of RT_CARGO){const n=Math.max(0,Math.floor(L[k]||0));if(!n)continue;if(k==='cap')s.pop=(s.pop||0)+n;else if(k==='silver'&&home===HOME)CAMP.res.silver=(CAMP.res.silver||0)+n;else s.st[k]=(s.st[k]||0)+n;}
+ b.lootRecovered=true;b.loot=null;syncRes();
+}
+function rtDeliverCargo(b){if(b.lootDelivered||!b.loot)return;const L=b.loot;let box=null,people=null;
+ if(b.tr==='xia'||b.tr==='jin'){const s=CG.T[b.src];if(s?.own===b.tr){box=s.stock||(s.st||(s.st={}));people=s;}}
+ else if(b.tr==='qiang'){const c=frState().camps[b.src];if(c){box=c.economy||(c.loot||(c.loot={}));people=c.economy||null;}}
+ else if(b.tr==='bandit'){const c=bdGet(b.src);if(c&&bdActive(c))box=c.stores||(c.stores={});}
+ if(box)for(const k of RT_CARGO){const n=Math.max(0,Math.floor(L[k]||0));if(!n)continue;if(k==='cap'&&people)people.pop=(people.pop||0)+n;else box[k]=(box[k]||0)+n;}
+ b.lootDelivered=true;b.loot=null;
+}
 // ---------------------------------------------------------------- the month's ride
 function rtFight(b,pow,h){const A=pow*(.85+.3*h),R=b.men*(RT_K[b.tr]||1)*(.85+.3*siH('rtf',b.id,campaignMonth()));return {win:A>=R,A,R};}
-function rtIntercept(b,lines){const tr=b.trail;let best=null,bd=99;for(const a of CG.armies||[]){const us=armyUnits(a);if(!us.length)continue;const at=tlArmyTile(a);for(const t of tr){const d=tlDt(at,t);if(d<=RT.INT&&d<bd){bd=d;best=a;}}}
+function rtIntercept(b,lines){if(b.st==='dead'||b.st==='home')return false;const tr=b.trail;let best=null,bd=99;for(const a of CG.armies||[]){const us=armyUnits(a);if(!us.length)continue;const at=tlArmyTile(a);for(const t of tr){const d=tlDt(at,t);if(d<=RT.INT&&d<bd){bd=d;best=a;}}}
   if(!best)return false;const S=rtState(),pow=bdPow(armyUnits(best))+rtArmyPow(tlArmyTile(best),RT.INT)-bdPow(armyUnits(best)),T=RT_TR[b.tr],f=rtFight(b,pow,siH('rti',b.id,best.id));
   if(f.win){const loss=Math.min(.2,.1*f.R/Math.max(1,f.A));for(const u of armyUnits(best))u.men=Math.max(1,Math.round(u.men*(1-loss)));b.st='dead';S.stats.int++;let got='';
-    if(b.loot){const L=b.loot;CAMP.res.grain=(CAMP.res.grain||0)+(L.grain||0);CAMP.res.silver=(CAMP.res.silver||0)+(L.silver||0);if(L.horse)CAMP.res.horse=(CAMP.res.horse||0)+L.horse;got=Ts(`，夺回粮${L.grain||0}、银${L.silver||0}`,`, recovering ${L.grain||0} grain and ${L.silver||0} silver`);}
+    if(b.loot){const L=b.loot;got=Ts(`，夺回粮${L.grain||0}、银${L.silver||0}${L.cap?`，救回${L.cap}人`:''}`,`, recovering ${L.grain||0} grain and ${L.silver||0} silver${L.cap?`, rescuing ${L.cap} captives`:''}`);rtRecoverCargo(b,best);}
     for(const h of (CG.lv?.herds||[]))if(h.with===b.id){h.with=null;h.own='qh';h.t=b.t;got+=Ts('，畜群赶回',', and the herd');}
     if(b.tr==='bandit'){const g=bdGet(b.src);if(g)g.men=Math.max(0,g.men-Math.round(b.men*.6));}
     lines.push(['⚔',armyName(best)+' · '+Ts(`截击${T.zh2}${b.men}人，破之${got}`,`intercepted ${b.men} ${T.en2} and broke them${got}`)]);}
   else{for(const u of armyUnits(best))u.men=Math.max(1,Math.round(u.men*.82));b.men=Math.round(b.men*.75);lines.push(['⚠',armyName(best)+' · '+Ts(`截击${T.zh2}失利`,`tried to stop the ${T.en2} and was thrown back`)]);}
   b.seen=1;return f.win;}
-function rtArrive(b,lines){const S=rtState(),T=RT_TR[b.tr],tg=b.tg,mo=campaignMonth(),h=siH('rta',b.id,mo),L=rtTgName(tg);b.loot=b.loot||{grain:0,silver:0};
+function rtArrive(b,lines){if(b.raidResolved||b.st==='dead'||b.st==='home'||b.st==='back'||b.t!==b.tg?.t)return;b.raidResolved=true;const S=rtState(),T=RT_TR[b.tr],tg=b.tg,mo=campaignMonth(),h=siH('rta',b.id,mo),L=rtTgName(tg);b.loot=b.loot||{grain:0,silver:0};
   if(tg.kind==='post'){const p=snPost(tg.id);if(!p||p.cut){b.st='back';return;}const f=rtFight(b,0,0);const D=(snGuard(p)+rtArmyPow(p.t,RT.INT))*(.85+.3*h);
-    if(f.R>D){p.cut=1;p.cutBy=b.tr;p.cutAt=mo;b.loot.silver+=20;b.loot.grain+=30;SN.sig='';S.stats.cut++;if(typeof campRefresh==='function')campRefresh();lines.push(['🔥',Ts(`${T.zh2}${b.men}人焚毁${L[0]}，其外补给断绝`,`${b.men} ${T.en2} burned ${L[1]}: supply beyond it is cut until it is retaken or rebuilt`)]);}
+    if(f.R>D){p.cut=1;p.cutBy=b.tr;p.cutAt=mo;rtAddCargo(b,rtTakeCargo(p.st||p.stock,Math.ceil(b.men*.5)));SN.sig='';S.stats.cut++;if(typeof campRefresh==='function')campRefresh();lines.push(['🔥',Ts(`${T.zh2}${b.men}人焚毁${L[0]}，其外补给断绝`,`${b.men} ${T.en2} burned ${L[1]}: supply beyond it is cut until it is retaken or rebuilt`)]);}
     else{b.men=Math.round(b.men*.6);S.stats.rep++;lines.push(['🛡',Ts(`${L[0]}守兵击退${T.zh2}`,`The guard at ${L[1]} drove off the ${T.en2}`)]);}}
   else if(tg.kind==='conv'){const c=rtConvoys().find(x=>x.key===tg.id);const D=(c?c.def:25)*(.85+.3*h),f=rtFight(b,0,0);
-    if(f.R>D){const take=Math.min(CAMP.res.silver||0,Math.round((c?c.v:20)*2));CAMP.res.silver-=take;b.loot.silver+=take;S.rob[tg.id]=mo+2;S.stats.rob++;lines.push(['🐫',Ts(`${T.zh2}劫掠${L[0]}，失银${take}，商路两月萧条`,`${T.en2} robbed ${L[1]}: ${take} silver lost; the route trades at a loss for two months`)]);}
+    if(f.R>D){const cargo=rtTakeCargo(c?.cargo,Math.ceil(b.men*.5));rtAddCargo(b,cargo);S.rob[tg.id]=mo+2;S.stats.rob++;lines.push(['🐫',Ts(`${T.zh2}劫掠${L[0]}，商路两月受扰`,`${T.en2} raided ${L[1]}: trade is disrupted for two months`)]);}
     else{b.men=Math.round(b.men*.7);S.stats.rep++;lines.push(['🛡',Ts(`商队护卫击退${T.zh2}`,`Caravan guards beat off the ${T.en2}`)]);}}
   else if(tg.kind==='herd'){const H=(CG.lv?.herds||[]).find(x=>x.id===tg.id&&x.own==='qh'&&!x.with);if(H&&tlDt(H.t,b.t)<=2){const D=(15+rtArmyPow(H.t,RT.INT))*(.85+.3*h),f=rtFight(b,0,0);
       if(f.R>D){H.with=b.id;S.stats.herd++;lines.push([H.kind==='cow'?'🐄':'🐑',Ts(`${T.zh2}赶走自家${H.kind==='cow'?'牛':'羊'}${H.n}头`,`${T.en2} drove off ${H.n} of your ${H.kind==='cow'?'cattle':'sheep'}`)]);}
       else{b.men=Math.round(b.men*.7);lines.push(['🛡',Ts('牧人与乡兵护住畜群','Herders and militia kept the herd')]);}}}
-  else if(tg.kind==='town'){const F=frState(),x=frRaid(F,b.tr,b.src,tg.id,b.men,lines,b.id);S.stats.town++;if(x&&x.res==='looted'&&x.loot){b.loot.grain+=x.loot.grain||0;b.loot.silver+=x.loot.silver||0;b.loot.horse=(b.loot.horse||0)+(x.loot.horse||0);}else if(x)b.men=x.men;}
+  else if(tg.kind==='town'){const F=frState(),x=frRaid(F,b.tr,b.src,tg.id,b.men,lines,{id:b.id,travelling:true});S.stats.town++;if(x&&x.res==='looted'&&x.loot){rtAddCargo(b,x.loot);b.loot.origin=tg.id;}else if(x)b.men=x.men;}
   b.st='back';}
-function rtStep(b,budget){let spent=0;while(b.path.length){const n=b.path[0],c=tlStepCost(b.t,n);if(spent+c>budget+1e-6)break;spent+=c;b.t=n;b.path.shift();b.trail.push(n);}return !b.path.length;}
+function rtStep(b,budget,maxTiles=rtLimits(b).tiles){let spent=0,steps=0;while(b.path.length&&steps<maxTiles){const n=b.path[0];
+ if(Math.max(Math.abs(n%TL.W-b.t%TL.W),Math.abs(Math.floor(n/TL.W)-Math.floor(b.t/TL.W)))!==1||!tlPass(n))break;
+ const c=tlStepCost(b.t,n);if(spent+c>budget+1e-6)break;spent+=c;b.t=n;b.path.shift();b.trail.push(n);steps++;}return !b.path.length;}
 function rtMonth(force,ext){const S=rtState();if(!S||!tlEnsure())return;const mo=campaignMonth();if(!force&&S.mo===mo)return;S.mo=mo;const lines=[];
   if(typeof lvMonth==="function")lvMonth(force);
   for(const b of S.bands){if(b.st==='dead'||b.st==='home')continue;b.trail=[b.t];
-    if(b.st==='out'&&b.tg&&b.tg.kind==='conv'){const c=rtConvoys().find(x=>x.key===b.tg.id);if(c&&c.t!==b.tg.t){b.tg.t=c.t;rtPlan(b,c.t);}else if(!c){b.st='back';}}
+    if(b.st==='out'&&b.tg&&b.tg.kind==='conv'){const c=rtConvoys().find(x=>x.key===b.tg.id);if(c&&c.t!==b.tg.t){b.tg.t=c.t;rtPlan(b,c.t);}else if(!c){b.st='back';b.path=[];}}
     if(b.st==='out'&&b.tg&&b.tg.kind==='herd'){const H=(CG.lv?.herds||[]).find(x=>x.id===b.tg.id);if(H&&H.t!==b.tg.t&&!H.with){b.tg.t=H.t;rtPlan(b,H.t);}}
     if(b.st==='back'&&!b.path.length)rtPlan(b,b.home);
-    const done=rtStep(b,RT.BM);for(const h of (CG.lv?.herds||[]))if(h.with===b.id)h.t=b.t;
+    const goal=b.st==='back'?b.home:b.tg?.t,blocked=rtBlock(goal),next=b.path[0];
+    if(b.t!==goal&&(!b.path.length||Math.max(Math.abs(next%TL.W-b.t%TL.W),Math.abs(Math.floor(next/TL.W)-Math.floor(b.t/TL.W)))!==1||b.path.some(t=>!tlPass(t)||blocked.has(t)))){if(!rtPlan(b,goal))continue;}
+    const limits=rtLimits(b),done=rtStep(b,limits.points,limits.tiles);for(const h of (CG.lv?.herds||[]))if(h.with===b.id)h.t=b.t;
     if(rtIntercept(b,lines))continue;
-    if(done&&b.st==='out'){rtArrive(b,lines);if(b.st==='back')rtPlan(b,b.home);}
-    else if(done&&b.st==='back'){b.st='home';for(const h of (CG.lv?.herds||[]))if(h.with===b.id){h.with=null;h.own=b.tr==='bandit'?'xia':b.tr==='qiang'?'xia':b.tr;h.home=b.tr==='xia'||b.tr==='jin'?b.src:h.home;h.t=b.home;}}
+    if(done&&b.st==='out'&&b.t===b.tg?.t){rtArrive(b,lines);if(b.st==='back')rtPlan(b,b.home);}
+    else if(done&&b.st==='back'&&b.t===b.home){rtDeliverCargo(b);b.st='home';for(const h of (CG.lv?.herds||[]))if(h.with===b.id){h.with=null;h.own=b.tr==='bandit'?'xia':b.tr==='qiang'?'xia':b.tr;h.home=b.tr==='xia'||b.tr==='jin'?b.src:h.home;h.t=b.home;}}
     rtNotice(b,lines);}
   S.bands=S.bands.filter(b=>b.st!=='dead'&&b.st!=='home'||mo-b.born<1);
   for(const l of lines){if(ext)ext.push(l);else cgLog(l[0],l[1]);}RT.vsig='';RT.t0=typeof CTIME!=='undefined'?CTIME:null;if(typeof MP!=='undefined')MP.ver++;}
@@ -117,11 +144,11 @@ if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(t
 {const old=drawRaids;drawRaids=function(g){const r=old.apply(this,arguments);try{rtDraw(g);}catch(e){console.error('rt draw',e);}return r;};}
 // ---------------------------------------------------------------- picking a band, riding out after it
 {const old=campPick;campPick=function(sx,sy){const h=old.apply(this,arguments);if(h&&h.a)return h;try{const S=CG&&CG.rt;if(S&&TL.ready){const sc=iconScale();for(const b of S.bands){if(b.st==='dead'||b.st==='home'||!rtSeen(b.t))continue;const s=rtBandScr(b);if(Math.hypot(s.x-sx,s.y-sy)<20*sc)return {band:b.id};}}}catch(e){}return h;};}
-function rtBandCard(b){const T=RT_TR[b.tr],L=rtTgName(b.tg),w=rsEl('div','sw-band');let cost=0;for(let i=0;i<b.path.length;i++)cost+=tlStepCost(i?b.path[i-1]:b.t,b.path[i]);const mo=Math.max(1,Math.ceil(cost/RT.BM));
+function rtBandCard(b){const T=RT_TR[b.tr],L=rtTgName(b.tg),w=rsEl('div','sw-band');let cost=0;for(let i=0;i<b.path.length;i++)cost+=tlStepCost(i?b.path[i-1]:b.t,b.path[i]);const mo=Math.max(1,rtEtaMonths(b));
   w.innerHTML=`<div class="sw-title">${T.ch} ${Ts(T.zh2,T.en2)} · ${b.men}${Ts('人','')}</div><div class="tip">${b.st==='back'?Ts('满载而归','Riding home with loot'):Ts(`目标：${L[0]}（约${mo}月可至）`,`Target: ${L[1]} (about ${mo} month${mo>1?'s':''} away)`)}<br>${Ts('部曲行至其路线两程之内即可截击。','A band of yours that comes within 2 tiles of its path this month intercepts it.')}</div>`;
   for(const a of CG.armies||[]){if(!armyUnits(a).length)continue;const p=tlArmyPath(a,b.t);if(!p)continue;const e=rtsEtaTxt(rtsEta(a,p));const bt=btn(`⚔ ${armyName(a)}`,`⚔ ${armyName(a)}`,()=>{if(tlOrder(a,b.t,0)){cgLog('⚔',armyName(a)+' · '+Ts('出兵截击','rides out to intercept'));sfx('order');}CSEL={a:a.id};campUI();});bt.className+=' rtGo';bt.dataset.army=a.id;bt.style.cssText='display:block;text-align:left';bt.insertAdjacentHTML('beforeend',`<br><small>${Ts('出兵截击','ride out to intercept')} · ${Ts(e[0],e[1])}</small>`);w.appendChild(bt);}
   return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.band!=null&&CG&&CG.rt){const b=CG.rt.bands.find(x=>x.id===CSEL.band);if(b&&b.st!=='dead'){const w=rsEl('div');w.appendChild(rtBandCard(b));return w;}}return old.apply(this,arguments);};}
 // Threat-layer legend: fog and raider paths
 if(typeof ML_LEG!=='undefined'&&typeof ML_LEG.threat==='function'){const old=ML_LEG.threat;ML_LEG.threat=function(){return old.apply(this,arguments)+`<span><i style="background:rgba(28,30,44,.55)"></i>${Ts('迷雾：营站、城邑、部曲视野之外不见敌踪','fog: raiders unseen beyond your towns, posts and bands')}</span><span><i style="background:#f05038"></i>${Ts('贼骑去路','raider path')}</span>`;};}
-window.__rt={RT,rtPlan,RT_TR,rtState,rtSpawn,rtMonth,rtTargets,rtPick,rtVision,rtSeen,rtConvoys,rtIntercept,rtArrive,rtFogCanvas,rtBandCard,V:RT.V};
+window.__rt={RT,rtPlan,rtStep,rtLimits,rtEtaMonths,rtTakeCargo,rtDeliverCargo,RT_TR,rtState,rtSpawn,rtMonth,rtTargets,rtPick,rtVision,rtSeen,rtConvoys,rtIntercept,rtArrive,rtFogCanvas,rtBandCard,V:RT.V};

@@ -82,7 +82,7 @@ function vwKeyPeople(scene,s){const out=[],B=scene.byKey,id=scene.id;if(id!==HOM
  const su=hospLv(id)>0?B.hospital:B.yard;if(id===HOME&&su)out.push({k:'su',spr:'vil_w',x:su.model==='hospital'?su.door.x+38:su.x+120,y:su.model==='hospital'?su.door.y+34:su.y+30,f:Math.PI/2});
  const st=B['store:0'];if(st&&st.built)out.push({k:'qm',spr:'merchant',x:st.x+st.w/2+18,y:st.y+30,f:Math.PI});
  const sm=B['dev:smithy'];const smithAt=sm&&sm.built?sm:B.armoury;if(smithAt&&smithAt.built)out.push({k:'smith',spr:'vil_k',x:smithAt.x-smithAt.w/2-14,y:smithAt.y+28,f:0});
- out.push({k:'vet',spr:'song_spear',x:scene.gate.x+92,y:scene.gate.y+34,f:Math.PI/2});return out;}
+ const vet=typeof nsGateVeteran==='function'?nsGateVeteran(id):null;if(vet)out.push({k:'vet',record:vet,spr:vet.spr,x:scene.gate.x+65,y:scene.gate.y-70,f:Math.PI/2});return out;}
 function vwVeterans(id){return Object.values(CG.U).filter(u=>u.loc?.v===id&&(u.record?.battles||0)>=2).sort((a,b)=>(b.record.battles||0)-(a.record.battles||0));}
 function vwStripes(g,x,y,n){g.strokeStyle='#e8c060';g.lineWidth=1.6;for(let i=0;i<Math.min(3,n);i++){g.beginPath();g.moveTo(x-5,y-i*3.5);g.lineTo(x,y-3-i*3.5);g.lineTo(x+5,y-i*3.5);g.stroke();}}
 function vwTag(g,x,y,text,col){g.font='600 11px "Noto Serif SC",serif';const w=g.measureText(text).width+10;g.fillStyle='rgba(30,22,14,.82)';g.fillRect(x-w/2,y-12,w,15);g.fillStyle=col||'#f4d27a';g.textAlign='center';g.fillText(text,x,y);}
@@ -113,7 +113,7 @@ function vwBar(title,sub){$('vwBar')?.remove();if(!title)return;const o=document
 // ---- per-frame drawing inside the town's z-sorted pass
 function vwSceneCheck(scene){if(VWX.scene===scene.key)return;const first=VWX.sceneId!==scene.id;VWX.scene=scene.key;VWX.sceneId=scene.id;if(first){VWX.walk=[];VWX.fx=[];VWX.fw=[];VWX.cam=null;VWX.t=VWX.t||0;const pri={home:0,raid:1,unveil:2,muster:3,fest:4,tier:5,settlers:6,ms:7};VWX.queue=vwEvents(scene.id).sort((a,b)=>(pri[a.k]??9)-(pri[b.k]??9)||a.id-b.id);}
  const v=vwState(),seen=v.seenHouses[scene.id];if(seen!=null&&scene.housing.length>seen)for(let i=seen;i<scene.housing.length;i++)VWX.rise[scene.id+':'+i]=0;v.seenHouses[scene.id]=scene.housing.length;}
-function vwLayer(add,g,scene,s,t,dt){vwSceneCheck(scene);VWX.t+=dt;const v=vwState(),id=scene.id,mob=mobNarrow();
+function vwLayer(add,g,scene,s,t,dt){vwSceneCheck(scene);if(EDICT){if(VWX.bar)VWX.bar.o.hidden=true;return;}if(VWX.bar)VWX.bar.o.hidden=false;VWX.t+=dt;const v=vwState(),id=scene.id,mob=mobNarrow();
  if(!VWX.bar&&VWX.queue?.length&&MODE==='cvil'&&!(typeof LOGI!=='undefined'&&LOGI.cur))vwPlay(scene,VWX.queue.shift());
  if(VWX.bar){VWX.bar.t+=dt;if(VWX.bar.t>9&&VWX.queue?.length){VWX.bar.o.remove();VWX.bar=null;}}
  if(VWX.cam){const c=VWX.cam;c.t+=dt;const k=1-Math.pow(.04,dt);CVIL.z=lerp(CVIL.z||1,c.z,k);CVIL.fx=lerp(CVIL.fx,c.x,k);CVIL.fy=lerp(CVIL.fy,c.y,k);if(c.t>3)VWX.cam=null;}
@@ -121,8 +121,8 @@ function vwLayer(add,g,scene,s,t,dt){vwSceneCheck(scene);VWX.t+=dt;const v=vwSta
  for(const w of VWX.walk){w.d+=w.spd*dt;if(w.ttl!=null)w.ttl-=dt;if(w.d<0)continue;const p=vwAlong(w.P,w.d);w.x=p.x;w.y=p.y;w.f=w.spd?p.f:Math.PI/2;if(p.end&&w.spd)w.gone=1;const hop=w.cheer?Math.abs(Math.sin(VWX.t*6+w.ph))*5:0,fr=w.spd?Math.floor(VWX.t*8+w.ph*3)%4:0;add(w.y,()=>{sprUnit(w.spr,w.x,w.y-hop,w.size,w.f,fr);if(w.label)vwTag(g,w.x,w.y-34,w.label);});}
  VWX.walk=VWX.walk.filter(w=>!w.gone&&!(w.ttl!=null&&w.ttl<=0));
  // key people and veterans
- const kp=vwKeyPeople(scene,s);VWX.people=kp;for(const p of kp){add(p.y,()=>{sprUnit(p.spr,p.x,p.y,9.5,p.f,Math.floor(VWX.t*1.5)%2?0:0);vwTag(g,p.x,p.y-36,vwPersonName(p.k));if(p.k==='vet')vwStripes(g,p.x+7,p.y-18,3);});}
- const vets=vwVeterans(id).slice(0,mob?2:4);for(const [i,u]of vets.entries()){const G=scene.gate,yard=scene.byKey.yard,ph=(VWX.t*.05+i*.27)%1,k=ph<.5?ph*2:2-ph*2;scene.veteranRoute??=vwRoute([G.x,G.y-40],yard.door);const P=scene.veteranRoute;if(!P?.length)continue;scene.veteranRouteLength??=P.slice(1).reduce((n,p,j)=>n+Math.hypot(p[0]-P[j][0],p[1]-P[j][1]),0);const pos=vwAlong(P,k*scene.veteranRouteLength),x=pos.x,y=pos.y,f=pos.f+(ph<.5?0:Math.PI);add(y,()=>{sprUnit(UNITS[UT[u.type]?.eng]?.spr||'song_spear',x,y,9,f,Math.floor(VWX.t*7+i)%4);vwStripes(g,x+7,y-18,Math.ceil((u.record.battles||0)/2));});}
+ const kp=vwKeyPeople(scene,s);VWX.people=kp;for(const p of kp){add(p.y,()=>{sprUnit(p.spr,p.x,p.y,9.5,p.f,Math.floor(VWX.t*1.5)%2?0:0);vwTag(g,p.x,p.y-36,p.record?Tz(...p.record.name):vwPersonName(p.k));if(p.record)vwStripes(g,p.x+7,p.y-18,Math.max(1,nsStripes(p.record)));});}
+ const vets=typeof nsLaneVets==='function'?nsLaneVets(id):vwVeterans(id).slice(0,mob?2:4);for(const [i,u]of vets.entries()){const G=scene.gate,yard=scene.byKey.yard,ph=(VWX.t*.05+i*.27)%1,k=ph<.5?ph*2:2-ph*2;scene.veteranRoute??=vwRoute([G.x,G.y-40],yard.door);const P=scene.veteranRoute;if(!P?.length)continue;scene.veteranRouteLength??=P.slice(1).reduce((n,p,j)=>n+Math.hypot(p[0]-P[j][0],p[1]-P[j][1]),0);const pos=vwAlong(P,k*scene.veteranRouteLength),x=pos.x,y=pos.y,f=pos.f+(ph<.5?0:Math.PI);add(y,()=>{sprUnit(UNITS[UT[u.type]?.eng]?.spr||'song_spear',x,y,9,f,Math.floor(VWX.t*7+i)%4);vwStripes(g,x+7,y-18,Math.ceil((u.record.battles||0)/2));});}
  // mourners at the homes of the fallen (two months)
  const mo=campaignMonth(),mourn=(v.mourn[id]||[]).filter(m=>mo-m.mo<=2);if(mourn.length)for(const [i,m]of mourn.slice(0,mob?2:4).entries()){const h=scene.housing[Math.floor(vwH(m.seed,'home')*scene.housing.length)];if(!h)continue;add(h.y+20,()=>{sprUnit('vil_w',h.x-14,h.y+24,9,Math.PI/2,0);sprUnit('vil_e',h.x+10,h.y+26,9,Math.PI/2,0);g.fillStyle='#f4f1e8';g.fillRect(h.x+30,h.y-58,6,40);g.fillStyle='#3a3026';g.fillRect(h.x+29,h.y-62,8,4);});}
  // drafted hands: short-handed workshops for two months

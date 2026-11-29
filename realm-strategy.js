@@ -42,9 +42,15 @@ function bdFaction(b){const r=bdRegion(b);for(const k in SF_DEF)if(SF_DEF[k].reg
 function bdNear(b,R){return CL.terr.filter(t=>CG.T[t.id]&&bdDist(b,t.id)<=R).sort((x,y)=>bdDist(b,x.id)-bdDist(b,y.id)).map(t=>t.id);}
 function bdPow(us){let n=0;for(const u of us)n+=u.men*(UT[u.type]?.pow||1)*(1-(u.wnd||0)/Math.max(1,u.men+(u.wnd||0)));return n;}
 // defenders of a territory: its garrison plus any band standing there
-function bdHere(id){const us=unitsAt(id);for(const a of CG.armies||[])if(a.loc===id)us.push(...armyUnits(a));return us;}
+function bdHere(id){const us=unitsAt(id);for(const a of CG.armies||[])if(a.loc===id&&(typeof tlArmyTile!=='function'||tlArmyTile(a)===TL.town[id]))us.push(...armyUnits(a));return [...new Map(us.map(u=>[u.id,u])).values()];}
 function bdStr(b){return b.men*1.25;} // mountain palisades: one bandit behind his stockade is worth more than in the open
-function bdBase(b){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null,bp=0;for(const id of ids){const p=bdPow(bdHere(id));if(p>bp){bp=p;best=id;}}return best?{id:best,pow:bp}:null;}
+function bdBase(b){const ids=bdNear(b,BD.RAID_R+.25).filter(owned);let best=null;
+ for(const id of ids){const units=bdHere(id),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id,pow,units};}
+ if(typeof tlEnsure==='function'&&tlEnsure()){const d=bdDef(b.id),q=cwp(d.lon,d.lat),tile=tlOf(q.x,q.y),approaches=[];
+ if(tlPass(tile))approaches.push(tile);else tlNb(tile,t=>{if(tlPass(t))approaches.push(t);});
+ for(const a of CG.armies||[]){if(a.dest||a.tp||!armySupplied(a))continue;const at=tlArmyTile(a);if(Math.min(...approaches.map(t=>tlDt(at,t)))>2)continue;
+ if(!approaches.some(t=>{const p=tlPath(at,t);return p&&p.cost<=TL.MP;}))continue;const units=armyUnits(a).filter(u=>u.men>0),pow=bdPow(units);if(pow>0&&(!best||pow>best.pow))best={id:a.loc,army:a.id,pow,units};}}
+ return best;}
 // raid target: the juiciest reachable village, Qinghe's own first (Song towns have walls and their own troops)
 function bdTarget(b){let best=null,bs=0;for(const id of raidNeighbours(b.id,'bandit')){const o=CG.T[id].own;if(o!=='qh'&&o!=='song')continue;const def=o==='qh'?bdPow(bdHere(id)):300;const sc=(o==='qh'?2:1)/(1+def/bdStr(b))/(1+bdDist(b,id));if(sc>bs){bs=sc;best=id;}}return best;}
 function bdTick(lines){const B=bdState();for(const b of B.list){const d=bdDef(b.id);
@@ -53,10 +59,10 @@ function bdTick(lines){const B=bdState();for(const b of B.list){const d=bdDef(b.
   if(campaignMonth()<=BD.GRACE)continue; // the bands size up a new lord for two seasons before striking
   const tg=bdTarget(b);if(!tg)continue;const s=CG.T[tg];
   if(s.own==='qh'){const def=bdPow(bdHere(tg));if(def>=bdStr(b)*.9){lines.push(['🛡',Ts(`${d.zh}窥伺${CT[tg].zh}，见守军严整而退`,`${d.en} eyed ${CT[tg].en} but the garrison was ready`)]);continue;}
-    const g=Math.min(s.st.grain||0,Math.round(b.men*.6)),sv=Math.min(CAMP.res.silver,Math.round(b.men*.15));s.st.grain=(s.st.grain||0)-g;CAMP.res.silver-=sv;s.raided=true;b.raids++;b.men+=4;
+    const g=Math.min(s.st.grain||0,Math.round(b.men*.6)),sv=Math.min(tg===HOME?CAMP.res.silver:s.st.silver||0,Math.round(b.men*.15));s.st.grain=(s.st.grain||0)-g;if(tg===HOME)CAMP.res.silver-=sv;else s.st.silver=(s.st.silver||0)-sv;s.raided=true;b.raids++;b.men+=4;
     lines.push(['🔥',Ts(`${d.zh}劫掠${CT[tg].zh}：失粮${g}、银${sv}`,`${d.en} raided ${CT[tg].en}: lost ${g} grain and ${sv} silver`)]);}
   else if(s.own==='song'){s.prosp=Math.max(0,(s.prosp||0)-3);b.raids++;const k=sfOf(tg);if(k)lines.push(['🔥',Ts(`${d.zh}骚扰宋境${CT[tg].zh}（${SF_DEF[k].zh}辖）`,`${d.en} harried Song ${CT[tg].en} (${SF_DEF[k].en})`)]);}}}
-function bdSuppress(id){const b=bdGet(id),d=bdDef(id),base=b&&bdActive(b)&&bdBase(b);if(!base)return {ok:false,why:'nobase'};const us=bdHere(base.id).filter(u=>u.men>0),our=base.pow,their=bdStr(b);
+function bdSuppress(id){const b=bdGet(id),d=bdDef(id),base=b&&bdActive(b)&&bdBase(b);if(!base)return {ok:false,why:'nobase'};const us=(base.units||bdHere(base.id)).filter(u=>u.men>0),our=base.pow,their=bdStr(b);
   const roll=.85+((campaignMonth()*7+b.raids*3+b.men)%31)/100;const win=our*roll>their;const lossK=win?.12*their/Math.max(1,our):.22;
   let lost=0;for(const u of us){const l=Math.round(u.men*lossK);u.men=Math.max(5,u.men-l);lost+=l;}
   if(win){const loot=Math.round(b.men*.6+b.raids*10);CAMP.res.silver+=loot;b.men=0;b.cleared=0;const k=bdFaction(b);if(k)sfAdd(k,12,'bandit');if(CG.fac)CG.fac.gentry=clamp(CG.fac.gentry+4,0,100);
@@ -142,7 +148,7 @@ function bdPanel(id){const b=bdGet(id),d=bdDef(id),w=rsEl('div','sw-card');w.dat
   const near=raidNeighbours(b.id,'bandit'),thr=[...near.filter(owned),...near.filter(i=>!owned(i)&&CT[i].kind!=='district')].slice(0,4).map(i=>(owned(i)?'⚑':'')+Tz(CT[i].zh,CT[i].en));
   w.appendChild(rsEl('div','sw-p',`${Ts('寨主','Chief')}: <b>${Ts(d.boss[0],d.boss[1])}</b> · ${Ts('喽啰','Outlaws')} <b>${b.men}</b> (${Ts('据寨战力','fortified strength')} ${Math.round(bdStr(b))})<br>${Ts('威胁','Threatens')}: ${thr.join('、')||'—'}${near.length>4?` ${Ts('等','and')} ${near.length-4} ${Ts('处','more')}`:''}${k?`<br>${Ts('辖区','Circuit')}: <span style="color:${SF_DEF[k].col}">${Ts(SF_DEF[k].zh,SF_DEF[k].en)}</span>`:''}${b.quiet>0?`<br>${Ts('已纳贡，安静','Paid off, quiet for')} ${b.quiet} ${Ts('月','months')}`:''}`));
   const row=rsEl('div','sw-row');
-  row.appendChild(rsBtn(base?`剿灭（${CT[base.id].zh}守军 ${Math.round(base.pow)}）`:'剿灭（附近无驻军）',base?`Suppress (${CT[base.id].en} garrison ${Math.round(base.pow)})`:'Suppress (no garrison near)',()=>{const r=bdSuppress(id);sfx(r.win?'gong':'lose');campUI();},!base));
+  row.appendChild(rsBtn(base?`剿灭（${base.army?armyName(CG.armies.find(a=>a.id===base.army)):CT[base.id].zh+'守军'} ${Math.round(base.pow)}）`:'剿灭（附近无驻军）',base?`Suppress (${base.army?armyName(CG.armies.find(a=>a.id===base.army)):CT[base.id].en+' garrison'} ${Math.round(base.pow)})`:'Suppress (no garrison near)',()=>{const r=bdSuppress(id);sfx(r.win?'gong':'lose');campUI();},!base));
   const ac=bdAmnestyCost(b),tc=bdTributeCost(b);
   row.appendChild(rsBtn(`招安 🪙${ac}`,`Amnesty 🪙${ac}`,()=>{bdAmnesty(id);campUI();},CAMP.res.silver<ac));
   row.appendChild(rsBtn(`纳贡三月 🪙${tc}`,`Pay off 3 months 🪙${tc}`,()=>{bdTribute(id);campUI();},CAMP.res.silver<tc||b.quiet>0));w.appendChild(row);

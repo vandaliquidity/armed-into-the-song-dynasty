@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v0.91 — Service at the Gate
+
+The edict procession enters through the village's current south gate and receives the commission on its central street. Its camera fits the ceremony on desktop and phone, restores the previous view afterward, and waits for village artwork before advancing. The full proclamation remains readable in a scrollable text panel until acknowledgement; there is no automatic narration or read-aloud control.
+
+Gate watch is earned by a surviving named participant in an actual battle. His company must be physically present; marching away removes that soldier from watch duty. Clicking him opens his own service record. Existing historical records are preserved without inventing participation for a permanent guard.
+
+Hostile settlement tiles open an assault rather than a peaceful move, including banners stranded on them in an older save. Huangtu can be occupied after winning; a real connected supply approach is still required. The attack dialog makes that blocker visible. Nearby supplied field banners can also suppress bandit strongholds, using their actual troops.
+
+Raids take only local inventory. Travelling loot remains with the raiders until delivered home or recovered once through interception. Empty posts and virtual trade markers cannot create money. Raider travel costs at most 12 movement points and six tiles per month; laden returns use eight points and four tiles. Checks include `frontier-fairness.cjs`, `raid-tiles.cjs`, `map-tiles.cjs`, `village-gate.cjs`, `realm-strategy.cjs` and the edict text/resource checks.
+
 ### v0.90 — Roads of the Frontier
 
 Campaign roads use slimmer earth tracks and pale stone paving, with rounded corners and shared junction surfaces. Redundant diagonal drawing shortcuts no longer form triangles at bends. Approaches meet beneath settlement icons, and connected bridge decks follow their actual constructed tiles. Surveys show the same curved route, including upgrades snapping to the existing road, with small endpoint markers instead of a chain of large dots.

@@ -4,7 +4,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
 (async()=>{const {server,url}=await startServer();let b;const log=[];try{b=await chromium.launch(browserOptions());const errors=[];
  const ok=(v,m)=>{if(!v)throw Error(m);log.push(m);};
  const setup=async(ctx)=>{const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.stack));await p.goto(url,{waitUntil:'networkidle'});await p.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady,null,{timeout:90000});
-   await p.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');window.fresh=()=>{B=null;showCamp();__sw.cstart();campRefresh();CAMP.res.silver+=3000;CAMP.res.timber=(CAMP.res.timber||0)+3000;CAMP.res.stone=(CAMP.res.stone||0)+800;CAMP.res.grain+=800;};
+   await p.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');window.fresh=()=>{B=null;showCamp();__sw.cstart();campRefresh();CAMP.res.silver+=3000;CAMP.res.timber=(CAMP.res.timber||0)+3000;CAMP.res.stone=(CAMP.res.stone||0)+800;CG.T[HOME].st.grain+=800;syncRes();};
      // a chain of posts out to a far tile, and a free town beyond it taken over
      window.chain=()=>{const T=__tl.TL,h=T.town[HOME];let far=null;__tl.tlReach([h],36,(t,c)=>{if(!far&&c>22&&c<26&&T.cost[t]<9&&!T.tt.has(t))far=t;});
        const path=__tl.tlPath(h,far,new Set());const tiles=[h,...path];let acc=0;for(let i=1;i<tiles.length;i++){acc+=__tl.tlStepCost(tiles[i-1],tiles[i]);if(acc>=10&&!T.tt.has(tiles[i])&&__sn.snCanBuild('post',tiles[i]).ok){__sn.snBuild('post',tiles[i]);acc=0;}}
@@ -20,17 +20,17 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
    // a long ride, forced at the far post
    CG.rt.bands=[];const keepU=CG.armies.map(a=>a.units);for(const a of CG.armies)a.units=[];const tgt={kind:'post',id:weak.id,t:weak.t};const b2=__rt.rtSpawn('jin',Object.keys(CG.T).find(x=>CG.T[x].own==='jin'),400,[],0,tgt);out.len=b2&&b2.path.length;
    // t289: after trunk-and-branch bundling the Jin approach to this post is ~371 move (was ~320 on the v0.86 mesh). A hard 12-month ride (about 30 move/month) finishes one month short of the post; the band still arrives and burns it on month 13. Ride until the post is cut or 18 months. This is a fixture ceiling, not a change to raider reach or monthly pace.
-   const steps=ride(b2,18);out.months=steps.length;out.contig=steps.every(s=>s.trail.every((t,i)=>!i||__lv.tlDt(s.trail[i-1],t)<=1));
+   const steps=ride(b2,__rt.rtEtaMonths(b2)+2);out.months=steps.length;out.contig=steps.every(s=>s.trail.every((t,i)=>!i||__lv.tlDt(s.trail[i-1],t)<=1));
    out.perMonth=steps.map(s=>{let c=0;for(let i=1;i<s.trail.length;i++)c+=__tl.tlStepCost(s.trail[i-1],s.trail[i]);return Math.round(c);});
    CG.armies.forEach((a,i)=>a.units=keepU[i]);out.cut=weak.cut===1;out.farSup=__sn.snTileSupplied(far);__sn.snRebuild(weak.id);out.reb=!weak.cut&&__sn.snTileSupplied(far);out.stats=CG.rt.stats;out.log=CG.log.slice(0,4).map(l=>l.s);return out;});
  ok(r1.picked&&r1.sW>0&&r1.sW>r1.sS,'raiders weigh value against defence: the far weak post outranks a guarded one with a band beside it '+JSON.stringify([r1.picked,r1.sW,r1.sS]));
- ok(r1.len>8&&r1.months>=2&&r1.contig&&r1.perMonth.every(c=>c<=31),'a band rides tile by tile, at most one month of road each turn '+JSON.stringify(r1.perMonth));
+ ok(r1.len>8&&r1.months>=2&&r1.contig&&r1.perMonth.every(c=>c<=12),'a band rides tile by tile, at most one month of road each turn '+JSON.stringify(r1.perMonth));
  ok(r1.cut&&!r1.farSup,'a band that reaches a weak post burns it and the line beyond is cut '+JSON.stringify(r1.log));
  ok(r1.reb,'rebuilding the post restores the line');
  // 2. interception within 2 tiles recovers the loot
  const r2=await p.evaluate(()=>{fresh();const h=__tl.TL.town[HOME],src=frXiaSources()[0];const st=far1(h,40);const bd=__rt.rtSpawn('xia',src,120,[],0,{kind:'post',id:-1,t:h});
    bd.t=st;bd.home=far1(st,45)||st;bd.st='back';bd.loot={grain:150,silver:60};bd.path=[];__rt.rtMonth(true);const P=bd.path.slice();const a=CG.armies[0];
-   bd.st='back';bd.t=st;bd.path=P.slice();const side=P[Math.min(P.length-1,4)];__tl.tlPlace(a,side);const g0=CAMP.res.grain,s0=CAMP.res.silver;CG.month=(CG.month%3)+1;__rt.rtMonth(true);
+   bd.st='back';bd.t=st;bd.path=P.slice();const side=P[Math.min(P.length-1,1)];__tl.tlPlace(a,side);const g0=CAMP.res.grain,s0=CAMP.res.silver;CG.month=(CG.month%3)+1;__rt.rtMonth(true);
    return {st:bd.st,dg:CAMP.res.grain-g0,ds:CAMP.res.silver-s0,int:CG.rt.stats.int,log:CG.log[0].s};});
  ok(r2.st==='dead'&&r2.int===1&&r2.dg>=150&&r2.ds>=60,'a band of yours within 2 tiles of a raider\'s path intercepts it and takes back the loot '+JSON.stringify(r2));
  // 3. vision and fog
@@ -50,7 +50,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
    for(const a of CG.armies)a.units=[];const C=__rt.rtConvoys();if(!C.length)return {none:1,routes:ROUTES.length};const c=C[0];const src=frXiaSources()[0];
    const bd=__rt.rtSpawn('xia',src,500,[],0,{kind:'conv',id:c.key,t:c.t});bd.t=c.t;bd.path=[];bd.st='out';const v0=tradeRoutes().find(r=>[r.a,r.b].sort().join('|')===c.key).v;const s0=CAMP.res.silver;__rt.rtArrive(bd,[]);
    const v1=tradeRoutes().find(r=>[r.a,r.b].sort().join('|')===c.key).v;return {v0,v1,ds:s0-CAMP.res.silver,rob:CG.rt.stats.rob};});
- ok(!r4.none&&(r4.rob===1&&r4.v1<r4.v0&&r4.ds>0),'a band that catches a convoy robs it, and the route trades at a loss for a while '+JSON.stringify(r4));
+ ok(!r4.none&&(r4.rob===1&&r4.v1<r4.v0&&r4.ds===0),'a band that catches a convoy disrupts trade without stealing from a virtual realm treasury '+JSON.stringify(r4));
  // 5. livestock
  const r5=await p.evaluate(async()=>{fresh();const S=__lv.lvState();const out={n:S.herds.length,xs:S.herds.some(h=>h.own==='xia'&&h.kind==='sheep'),jc:S.herds.some(h=>h.own==='jin'&&h.kind==='cow')};
    const h=S.herds.find(x=>x.own==='xia');const a=CG.armies[0];__tl.tlPlace(a,h.t);const g0=CAMP.res.grain;__lv.lvMonth(true);out.cap=h.own==='qh';out.dg=CAMP.res.grain-g0;out.ang=S.anger.xia;

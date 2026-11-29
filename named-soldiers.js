@@ -1,6 +1,6 @@
 'use strict';
 // v0.71 (t269) Named soldiers and their service records.
-//  - Veteran Zhao at the gate, and one named standout in every company, keep a personal record: battles (date and place),
+//  - One named standout in every company keeps a personal record: battles (date and place),
 //    kills per battle and in total, notable kills (officers, Iron Sparrowhawks, chieftains), wounds and scars.
 //  - Kills come from the real battle result: in a fought battle from the enemies each troop type actually cut down (kill()),
 //    in an auto-resolved one from the result's kill count, shared by each company's part of the line.
@@ -10,17 +10,14 @@ const NS={V:1,MON:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','
  NOTE:{iron:['铁鹞子','an Iron Sparrowhawk'],boss:['敌军统军','an enemy commander'],officer:['敌军军官','an enemy officer'],xiron:['铁浮屠','an Iron Pagoda rider']},
  WOUND:[['箭伤','arrow wound'],['刀伤','sabre cut'],['枪伤','spear thrust'],['坠马','thrown from a horse'],['烧伤','burn']],
  PART:[['左肩','left shoulder'],['右臂','right arm'],['大腿','thigh'],['肋下','ribs'],['额角','brow']]};
-function nsState(){if(!CG)return null;const S=CG.ns||(CG.ns={v:NS.V,list:{},seq:1});S.list=S.list||{};if(!S.list.zhao)S.list.zhao=nsZhao();return S;}
-function nsZhao(){return {id:'zhao',name:['赵勇','Zhao Yong'],uid:null,home:HOME,gate:true,rank:4,company:['清河寨门守卒','Qinghe gate watch'],spr:'song_spear',
- past:[{when:['政和五年','1115'],at:['臧底河城','Zangdi River fort'],note:['随刘延庆攻夏，败退','with Liu Yanqing against the Xia; driven back']},{when:['重和二年','1119'],at:['统安城','Tong\'an'],note:['刘法战殁，他背着同伍逃出','Liu Fa fell; he carried a squadmate out']},{when:['宣和元年','1119'],at:['震武军','Zhenwu'],note:['守城三月','held the walls for three months']}],
- battles:[],kills:0,notable:[],wounds:[{zh:'左肩箭疤（统安城，1119）',en:'arrow scar on the left shoulder (Tong\'an, 1119)'},{zh:'右手缺两指（臧底河，1115）',en:'two fingers lost on the right hand (Zangdi River, 1115)'}],alive:true};}
+function nsState(){if(!CG)return null;const S=CG.ns||(CG.ns={v:NS.V,list:{},seq:1});S.list=S.list||{};return S;}
 function nsH(s){let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return ((h>>>0)%10000)/10000;}
 function nsFor(u){const S=nsState();if(!u||u.tm===1)return null;let r=Object.values(S.list).find(x=>x.uid===u.id&&x.alive);if(r)return r;
  const nm=typeof vwName==='function'?vwName('ns:'+u.id,false):{zh:'无名',en:'Nameless'};const id='n'+(S.seq++);
  r={id,name:[nm.zh,nm.en],uid:u.id,home:u.home||HOME,rank:0,company:null,spr:(typeof UNITS!=='undefined'&&UNITS[UT[u.type]?.eng]?.spr)||'song_spear',battles:[],kills:0,notable:[],wounds:[],alive:true,since:campaignMonth()};S.list[id]=r;return r;}
 function nsCompany(r){if(r.company)return r.company;const u=CG.U[r.uid];const n=u?serviceCompany(u).name:null;return n?[n,n]:['已解散','disbanded'];}
 function nsDate(m){const y=historyStartYear()+Math.floor((m-1)/12),mo=(m-1)%12;return `${y}·${NS.MON[mo]}`;}
-function nsStripes(r){return (r.past?.length||0)+Math.floor(r.battles.length/2);}
+function nsStripes(r){return (r.past?.length||0)+Math.ceil(r.battles.length/2);}
 function nsRankOf(r){const k=r.gate?4:Math.min(4,Math.floor(r.battles.length/2)+(r.kills>=20?1:0));return NS.RANK[k];}
 // ---- battle data: count what each troop type actually killed, and the notable foes
 {const old=kill;kill=function(u,src){try{if(B&&u&&u.team===1&&!u.dead&&src&&src.team===0){B.nsK=B.nsK||{};const t=src.type||src.def?.type||'_';B.nsK[t]=(B.nsK[t]||0)+1;
@@ -34,8 +31,6 @@ function nsRecord(q,win,res,pre){const S=nsState(),mo=campaignMonth(),at=q.terr,
   const lost=Math.max(0,p.men-(CG.U[p.u.id]?.men||0))/Math.max(1,p.men);let wound=null;if(nsH(r.id+seed+'w')<lost*1.6){const w=NS.WOUND[Math.floor(nsH(r.id+seed+'k')*NS.WOUND.length)],pt=NS.PART[Math.floor(nsH(r.id+seed+'p')*NS.PART.length)];wound={zh:`${pt[0]}${w[0]}（${tName(at)}，${nsDate(mo)}）`,en:`${w[1]}, ${pt[1]} (${CT[at]?.en||at}, ${nsDate(mo)})`};r.wounds.push(wound);}
   const e={month:mo,at,win:!!win,kills:mine,notable,wound:!!wound,auto:!pre.tk};r.battles.unshift(e);r.battles.length=Math.min(40,r.battles.length);r.kills+=mine;for(const n of notable)r.notable.push({key:n,month:mo,at});
   if(!CG.U[p.u.id]||CG.U[p.u.id].men<=0){if(nsH(r.id+seed+'d')<.5){r.alive=false;r.fell={month:mo,at};}else r.uid=null;}entries.push(r.id);}
- // the gate veteran fights when Qinghe itself is attacked
- if(at===(S.list.zhao.home||HOME)&&q.type==='def'){const z=S.list.zhao,K=pre.tk?Object.values(pre.tk).reduce((a,b)=>a+b,0):(res.kills||0),mine=Math.max(1,Math.round(K*.04));z.battles.unshift({month:mo,at,win:!!win,kills:mine,notable:[],wound:false,auto:!pre.tk});z.kills+=mine;}
  return entries;}
 // ---- the record card
 function nsLine(r){const last=r.battles[0];if(r.gate){const names=typeof vwMemorialNames==='function'?vwMemorialNames():[];return names.length?Tz(`碑上有${names.length}个名字。我替他们守着这道门。`,`There are ${names.length} names on the wall. I keep this gate for them.`):Tz('统安城那天，我发誓再也不丢下一个弟兄。','The day Tong\'an fell I swore I would never leave a man behind again.');}
@@ -53,9 +48,14 @@ function nsCard(r){$('vwDlg')?.remove();$('nsCard')?.remove();const d=document.c
  if(r.notable.length)h+=`<div class="sw-p">⚔ ${r.notable.slice(0,6).map(n=>`${Tz(...NS.NOTE[n.key])} (${tName(n.at)}, ${nsDate(n.month)})`).join(' · ')}</div>`;
  h+=`<div class="sw-p">🩹 ${r.wounds.length?r.wounds.slice(-5).map(w=>Tz(w.zh,w.en)).join(' · '):Tz('身上没有伤疤','no scars yet')}</div><div class="vw-line">“${nsLine(r)}”</div>`;
  body.innerHTML=h;const a=document.createElement('div');a.className='vw-acts';a.appendChild(btn('关闭','Close',()=>d.remove()));body.appendChild(a);d.appendChild(body);campEl().appendChild(d);if(typeof VWX!=='undefined')VWX.dlg=d;return d;}
-// clicks: the gate veteran and veterans walking the lanes
-{const old=vwPersonDialog;vwPersonDialog=function(k){if(k==='vet'){const S=nsState();return nsCard(S.list.zhao);}return old.apply(this,arguments);};}
-function nsLaneVets(id){return (typeof vwVeterans==='function'?vwVeterans(id):[]).slice(0,mobNarrow()?2:4);}
+// A watch veteran is a surviving participant, present with his actual company.
+function nsGateVeteran(id){
+ const records=Object.values(nsState()?.list||{}),here=new Set(unitsAt(id).filter(u=>u.men>0).map(u=>u.id));
+ for(const a of CG.armies||[])if(!a.dest&&!a.tp&&typeof tlArmyTile==='function'&&tlArmyTile(a)===TL.town[id])for(const u of armyUnits(a))if(u.men>0)here.add(u.id);
+ return records.filter(r=>r.alive&&r.uid&&here.has(r.uid)&&r.battles?.length&&CG.U[r.uid]?.men>0).sort((a,b)=>b.battles.length-a.battles.length||b.kills-a.kills)[0]||null;
+}
+{const old=vwPersonDialog;vwPersonDialog=function(k){if(k==='vet'){const r=nsGateVeteran(CVIL.id);if(r)return nsCard(r);return;}return old.apply(this,arguments);};}
+function nsLaneVets(id){const gate=nsGateVeteran(id);return (typeof vwVeterans==='function'?vwVeterans(id):[]).filter(u=>u.id!==gate?.uid).slice(0,mobNarrow()?2:4);}
 {const old=vwPick;vwPick=function(sx,sy){const r=old.apply(this,arguments);if(r&&r.k==='person')return r;try{if(MODE==='cvil'&&CVIL._sc){const scene=townScene(),p=vwWorld(sx,sy),R=Math.max(14,16/CVIL._sc),P=scene.veteranRoute;if(P?.length&&scene.veteranRouteLength){const vets=nsLaneVets(scene.id);for(const [i,u] of vets.entries()){const ph=(VWX.t*.05+i*.27)%1,k=ph<.5?ph*2:2-ph*2,pos=vwAlong(P,k*scene.veteranRouteLength);if(p.x>pos.x-R&&p.x<pos.x+R&&p.y>pos.y-R*2.6&&p.y<pos.y+R*.6)return {k:'nsvet',u};}}}}catch(e){}return r;};}
 {const old=vwClick;vwClick=function(h){if(h&&h.k==='nsvet'){nsCard(nsFor(h.u));return true;}return old.apply(this,arguments);};}
 const NS_CSS=`#campUI .ns-card{max-width:min(560px,94vw);width:min(560px,94vw);max-height:86vh;overflow:auto;box-sizing:border-box}
@@ -63,4 +63,4 @@ const NS_CSS=`#campUI .ns-card{max-width:min(560px,94vw);width:min(560px,94vw);m
 .ns-tw{max-height:220px;overflow:auto;border:1px solid rgba(184,134,46,.35);border-radius:var(--sw-r1)}.ns-t{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.ns-t th,.ns-t td{padding:3px 6px;text-align:left;border-bottom:1px solid rgba(184,134,46,.18)}.ns-t th{color:var(--sw-gold);position:sticky;top:0;background:var(--sw-paper2)}.ns-t .ns-k{text-align:right}.ns-t tfoot td{font-weight:bold;color:var(--sw-gold)}.ns-past td{opacity:.7;font-style:italic}
 @media (max-width:480px){#campUI .ns-card{flex-direction:column;align-items:stretch}#campUI .ns-card .vw-port{align-self:center}.ns-t{font-size:11px}}`;
 {const st=document.createElement('style');st.id='nsCss';st.textContent=NS_CSS;document.head.appendChild(st);}
-window.__ns={NS,state:nsState,forUnit:nsFor,card:nsCard,record:nsRecord};
+window.__ns={NS,state:nsState,forUnit:nsFor,card:nsCard,record:nsRecord,gate:nsGateVeteran};

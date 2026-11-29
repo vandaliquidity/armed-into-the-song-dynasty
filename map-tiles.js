@@ -81,10 +81,27 @@ function tlArmyPath(a,goal){const s=tlArmyTile(a),g=tlGoalTile(goal);return tlPa
 // legacy code reads a.route?.length as 'has a march order': mirror a town goal there
 function tlSync(a){a.route=a.tp&&typeof a.tp.g==='string'?[a.tp.g]:null;}
 function tlEnemy(id){const o=CG.T[id]?.own;return o==='xia'||o==='jin';}
+function tlBattleTown(id){const own=CG.T[id]?.own;return tlEnemy(id)||own==='free'||own==='song'&&typeof hdAtWar==='function'&&hdAtWar(sfOf(id));}
+function tlBattleAt(t){const id=TL.tt.get(t);return id&&tlBattleTown(id)?id:null;}
+function tlAttackSupplied(a,to){
+ if(armySupplied(a)||SUPP.has(to))return true;
+ // Repair an old save's banner already standing on a hostile tile. The hostile
+ // tile itself is outside the supply flood; its real approach must be supplied.
+ if(tlArmyTile(a)!==TL.town[to]||typeof snTileSupplied!=='function')return false;
+ let supplied=false;tlNb(tlArmyTile(a),t=>{if(tlPass(t)&&snTileSupplied(t))supplied=true;});return supplied;
+}
+
 // order: a town id or a tile. Within one season's march of a town the legacy order (a.dest) is used so battles,
 // claims, holdings and the tutorial all behave as before; farther goals are walked a season at a time.
-function tlOrder(a,goal,raid){if(!a)return false;const p=tlArmyPath(a,goal);if(!p)return false;a.rtsRaid=raid?1:0;a.route=null;
-  if(!p.length){a.tp=null;a.dest=null;return true;}
+function tlOrder(a,goal,raid){if(!a)return false;tlEnsure();if(typeof goal==='number')goal=tlBattleAt(goal)||goal;const p=tlArmyPath(a,goal);if(!p)return false;a.rtsRaid=raid?1:0;a.route=null;
+  if(!p.length){
+   if(typeof goal==='string'&&tlBattleTown(goal)){
+    if(!armyUnits(a).some(u=>u.men>0))return false;
+    if(!tlAttackSupplied(a,goal)){cgLog('⚠',Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));return false;}
+    a.tp=null;a.dest=goal;a.raid=raid&&tlEnemy(goal)?1:0;tlSync(a);if(typeof MP!=='undefined')MP.ver++;return true;
+   }
+   a.tp=null;a.dest=null;return true;
+  }
   a.tp={g:goal,p:p.slice(),c:Math.round(p.cost*10)/10};a.dest=null;a.raid=0;
   if(CG.phase===2&&typeof goal==='string'&&p.cost<=TL.MP+1e-6&&!(goal===a.loc&&a.field)){const ok=orderMarch(a,goal);if(ok&&a.dest){a.tp=null;a.raid=raid&&tlEnemy(goal)?1:0;}else if(!ok){a.tp=null;return false;}}
   tlSync(a);if(typeof MP!=='undefined')MP.ver++;return true;}
@@ -94,7 +111,7 @@ function tlOrder(a,goal,raid){if(!a)return false;const p=tlArmyPath(a,goal);if(!
   if(!a.field&&(to===a.loc||adj))return old.apply(this,arguments);
   const p=tlArmyPath(a,to);if(!p)return false;
   if(p.cost<=TL.MP+1e-6&&!(a.field&&to===a.loc)){const L=CADJ[a.loc],had=L.includes(to);if(!had)L.push(to);a._tlo=1;let r;try{r=old.apply(this,arguments);}finally{delete a._tlo;if(!had){const i=L.indexOf(to);if(i>=0)L.splice(i,1);}}if(r)a.tp=null;return r;}
-  const o=CG.T[to].own;if((o==='xia'||o==='jin'||o==='free')&&!armySupplied(a)&&!SUPP.has(to)){cgLog('⚠',Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));return false;}
+  const o=CG.T[to].own;if((o==='xia'||o==='jin'||o==='free')&&!tlAttackSupplied(a,to)){cgLog('⚠',Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));return false;}
   a.tp={g:to,p:p.slice(),c:Math.round(p.cost*10)/10};a.dest=null;a.raid=0;tlSync(a);sfx('order');if(CG.tut===3)CG.tut=4;return true;};}
 // a season's march for every band walking a tile route; on the season it reaches its town the legacy order fires
 function tlMarch(){for(const a of CG.armies){if(a.tp&&typeof a.tp.g==='string'&&!(a.route&&a.route.length)){a.tp=null;continue;}/* cancelled by legacy code */if(a.dest){if(a.tp&&a.tp.g===a.dest)a.tp=null;continue;}if(!a.tp||!a.tp.p||!a.tp.p.length){a.tp=null;continue;}
@@ -105,7 +122,7 @@ function tlMarch(){for(const a of CG.armies){if(a.tp&&typeof a.tp.g==='string'&&
     const arrive=k===Q.length-1;
     if(typeof g==='string'&&arrive){const enemy=tlEnemy(g)||CG.T[g].own==='free';
       if(Q.length>1)tlPlace(a,Q[Q.length-2]);
-      if(enemy&&(tlEnemy(g))&&!armySupplied(a)&&!SUPP.has(g)){cgLog('⚠',armyName(a)+' · '+Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));a.tp=null;continue;}
+      if(enemy&&(tlEnemy(g))&&!tlAttackSupplied(a,g)){cgLog('⚠',armyName(a)+' · '+Ts('补给线过长，无法进攻','Supply lines too long to attack from here'));a.tp=null;continue;}
       if(g===a.loc&&!a.field){a.tp=null;continue;}
       a.dest=g;a.raid=a.rtsRaid&&tlEnemy(g)?1:0;a.tp=null;continue;}
     if(k<0){continue;}
@@ -118,10 +135,10 @@ rtsEta=function(a,path){if(!path)return null;if(!path.length)return {turns:0,day
 rtsPts=function(a,path){const s=tlXY(tlArmyTile(a));return [s,...path.map(tlXY)].map(p=>c2s(p.x,p.y));};
 rtsTake=function(a){tlSync(a);};
 rtsGo=function(as,to,raid){let n=0;for(const a of as){const p=rtsPath(a,to);if(!p){cgLog('⚠',armyName(a)+' · '+Ts(LR.noRoute.zh,LR.noRoute.en));continue;}
-    if(!p.length){a.tp=null;a.dest=null;n++;continue;}const k=rtsEtaTxt(rtsEta(a,p));if(!tlOrder(a,to,raid))continue;
+    if(!p.length){if(tlOrder(a,to,raid))n++;continue;}const k=rtsEtaTxt(rtsEta(a,p));if(!tlOrder(a,to,raid))continue;
     cgLog('⚑',Ts(...rtsFill(CG.phase===2?LR.marching:LR.setOut,{a:[armyName(a),armyName(a)],t:[CT[to].zh,CT[to].en],k})));n++;}
   if(n){sfx('order');if(CG.tut===3)CG.tut=4;}return n;};
-function tlGoTile(as,t){let n=0;for(const a of as){const p=tlArmyPath(a,t);if(!p||!p.length)continue;if(tlOrder(a,t,0)){n++;const e=rtsEtaTxt(rtsEta(a,p));cgLog('⚑',armyName(a)+' · '+Ts(`进至${tlTer(t).zh}（${e[0]}）`,`marching to the ${tlTer(t).en.toLowerCase()} (${e[1]})`));}}if(n)sfx('order');return n;}
+function tlGoTile(as,t){const target=tlBattleAt(t);if(target)return rtsCommand(as,target)?as.length:0;let n=0;for(const a of as){const p=tlArmyPath(a,t);if(!p||!p.length)continue;if(tlOrder(a,t,0)){n++;const e=rtsEtaTxt(rtsEta(a,p));cgLog('⚑',armyName(a)+' · '+Ts(`进至${tlTer(t).zh}（${e[0]}）`,`marching to the ${tlTer(t).en.toLowerCase()} (${e[1]})`));}}if(n)sfx('order');return n;}
 // ---------------------------------------------------------------- drawing
 const TLV=new Map();
 {const old=armyScreen;armyScreen=function(a){if(!CG||!TL.ready)return old.apply(this,arguments);const t=tlArmyTile(a);let v=TLV.get(a.id);
@@ -167,7 +184,7 @@ function tlTurnMarks(g,a,P,sc){let spent=0,cur=tlArmyTile(a);for(let i=0;i<P.len
     const pts=rtsPts(a,p);tlTrail(g,pts,'rgba(140,255,150,.95)',3*sc,[9*sc,6*sc]);tlTurnMarks(g,a,p,sc);const e=rtsEtaTxt(rtsEta(a,p));
     rtsTag(g,hv.x+16,hv.y-34,'⚑ '+Tz(`进至${T.zh}`,`March to ${T.en.toLowerCase()}`)+' · '+Tz(e[0],e[1])+' · '+Tz(`${Math.round(p.cost)}行程`,`${Math.round(p.cost)} move`),'#d8ffd8');}catch(e){console.error('tl hover',e);}};}
 // input: right-click open ground marches there; touch: tap the ground then Move
-function tlMoveBtn(t,sx,sy){const old=$('cMoveGo');if(old)old.remove();const as=rtsArmies();if(!as.length)return;const p=tlArmyPath(as[0],t);const d=document.createElement('div');d.className='panel';d.id='cMoveGo';
+function tlMoveBtn(t,sx,sy){const old=$('cMoveGo');if(old)old.remove();const as=rtsArmies();if(!as.length)return;const target=tlBattleAt(t);if(target){rtsConfirm(as,target);return;}const p=tlArmyPath(as[0],t);const d=document.createElement('div');d.className='panel';d.id='cMoveGo';
   d.style.cssText=`position:fixed;left:${Math.round(clamp(sx-90,8,innerWidth-200))}px;top:${Math.round(clamp(sy+24,8,innerHeight-120))}px;pointer-events:auto;z-index:6;text-align:center;padding:6px`;const TT=tlTer(t);
   const k=p&&p.length?rtsEtaTxt(rtsEta(as[0],p)):[LR.noRoute.zh,LR.noRoute.en];d.innerHTML=`<div class="tip">${T(TT.zh,TT.en)} · ${T(k[0],k[1])}</div>`;
   const go=btn(LR.move.zh,LR.move.en,()=>{d.remove();RTS.pend=null;tlGoTile(as,t);campUI();});go.id='cMoveOK';if(!p||!p.length)go.classList.add('dis');
@@ -189,4 +206,4 @@ w.appendChild(rsEl('div','sw-p',`${Ts('行军耗费','March cost')}: <b>${T.c===
 // hover over open ground repaints the cached layer only when the hovered tile changes
 if(typeof mpKey==='function'){const old=mpKey;mpKey=function(){let k=old.apply(this,arguments);try{if(TL.ready&&CG&&RTS.hov&&rtsArmies().length){const w=s2c(RTS.hov.x,RTS.hov.y);k+='|h'+tlOf(w.x,w.y);}let m='';for(const a of CG.armies)m+=(a.tile||0)+(a.tp?'>'+a.tp.p.length:'')+',';k+='|'+m;}catch(e){}return k;};}
 const TLC={k:'',p:null};{const old=tlArmyPath;tlArmyPath=function(a,goal){const k=tlArmyTile(a)+'>'+goal+'|'+(CG.turn||0)+'|'+(MP?MP.ver:0);if(TLC.k===k)return TLC.p;const p=old(a,goal);TLC.k=k;TLC.p=p;return p;};}
-window.__tl={TL,TL_T,tlBuild,tlEnsure,tlPath,tlReach,tlOf,tlXY,tlOrder,tlMarch,tlArmyTile,tlPlace,tlGoTile,tlTurns,tlBlocks,tlTileCard,tlStepCost,tlMoveCost,V:'t268'};
+window.__tl={TL,TL_T,tlBuild,tlEnsure,tlPath,tlReach,tlOf,tlXY,tlOrder,tlMarch,tlArmyTile,tlPlace,tlGoTile,tlTurns,tlBlocks,tlTileCard,tlStepCost,tlMoveCost,tlAttackSupplied,tlBattleAt,V:'t268'};
