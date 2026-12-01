@@ -8,7 +8,8 @@ function governorCandidates(city){
  if((s.bld.market||0)===0&&s.pop>=350||cash<0&&CAMP.res.silver<250&&(s.bld.market||0)===1&&s.pop>=1000)add('build','market',70,'提高经常税收，优先于新增耗资工坊。','Raise recurring taxes before adding more workshop expenses.');
  if(!(s.bld.hosp||0)&&(woundedAt(city)>0||chronicle().active?.id==='hospital'&&city===HOME))add('build','hosp',100,'伤兵无床位，先恢复现有兵力。','Patients lack hospital beds; recover existing soldiers first.');
  if(s.trn.length+supplyJobs().filter(j=>j.to===city).length>0&&unitsAt(city).length+s.trn.length>=garrCap(city)-1)add('build','yard',65,'征募确被驻军名额限制，才扩建兵营。','Active recruitment is constrained by garrison space.');
- const used=RAW.filter(k=>k!=='horse').reduce((n,k)=>n+(s.st[k]||0),0);if(used>storeCap(city)*.9)add('build','store',55,'库容将满，扩仓避免损失现有产出。','Stores are nearly full; protect existing output.');
+ const used=RAW.filter(k=>k!=='horse'&&(k!=='grain'||!s.bld.granary)).reduce((n,k)=>n+(s.st[k]||0),0);if(used>storeCap(city)*.9)add('build',STORE_KEYS.find(k=>(s.bld[k]||0)<3&&!building(city).some(b=>b.k===k))||'store',55,'库容将满，扩仓避免损失现有产出。','Stores are nearly full; protect existing output.');
+ if((s.st.grain||0)>grainCap(city)*.85)add('build','granary',60,'粮食接近库容，优先扩建粮仓。','Grain reserves are approaching capacity; expand the granary.');
  if(s.businesses.brewery?.level&&!s.businesses.kiln?.level&&supplyPotential(city,'charcoal')<4&&supplyLocal(city,'timber')>=60)add('business','kiln',68,'现有酒坊缺炭；只补齐正在停产的环节。','An existing brewery lacks charcoal; repair its supply chain.');
  const buyers=Object.keys(dynastyState().markets).filter(id=>CG.T[id].own==='song'&&supplyPath(city,id)?.length<=5);
  if(!s.businesses.brewery?.level&&s.businesses.kiln?.level&&f.net>=0&&f.stock>400&&supplyPotential(city,'charcoal')>=4&&buyers.some(id=>dynastyState().markets[id].budget>=40&&dynastyState().markets[id].demand.wine>=12))add('business','brewery',50,'粮炭有余且附近有买家，可开一处酒坊。','Spare grain, charcoal and nearby buyers support a brewery.');

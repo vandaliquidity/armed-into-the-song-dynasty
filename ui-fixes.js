@@ -42,17 +42,6 @@ function storeFold(root){if(!root)return;const cells=[...root.querySelectorAll('
   root.querySelector('.sw-fold')?.remove();if(!n)return;const host=cells[cells.length-1].parentElement;const b=document.createElement('div');b.className='btn sw-fold';b.style.cssText='display:inline-block;margin:6px 0;font-size:12px';
   b.textContent=STORE_ALL?Ts('收起空的货物','Hide empty goods'):Ts(`显示全部（${n}种为空）`,`Show all (${n} empty)`);b.onclick=()=>{STORE_ALL=!STORE_ALL;storeFold(root);};host.appendChild(b);}
 {const old=settleUI;settleUI=function(){const r=old.apply(this,arguments);try{storeFold($('cSet'));}catch(e){}return r;};}
-// One build list: the Qinghe compound upgrades move out of the village panel into Production & buildings.
-function compoundRows(host,refresh){const head=document.createElement('div');head.className='sw-compound';head.style.cssText='color:#f4d27a;margin:10px 0 4px;font-weight:bold';
-  head.innerHTML=T('清河本寨营建（本寨专有）','Qinghe compound upgrades (home village only)');host.appendChild(head);
-  for(const k in BLD){const b=BLD[k],lv=CAMP.bld[k];const row=document.createElement('div');row.className='bl sw-compound';row.innerHTML=`<span title="${lv<2?b.d[lv]:''}">${Ts(b.zh,b.en)} ${'★'.repeat(lv)}${'☆'.repeat(2-lv)}</span>`;
-    if(lv<2&&CG.phase===0){const cost=b.lv[lv];row.appendChild(btn(costText(cost),'',()=>{if(!canAfford(cost))return;pay(cost);CAMP.bld[k]++;sfx('ui');cgLog('🔨',Ts(`${LORE.home.zh}：${b.zh}`,`${LORE.home.en}: ${b.en}`));saveGame();refresh();},canAfford(cost)?'':'dis'));}host.appendChild(row);}}
-{const old=cvilUI;cvilUI=function(){const r=old.apply(this,arguments);try{if(CVIL.id===HOME){const p=[...document.querySelectorAll('.panel')].find(x=>x.querySelector('.bl')&&x.innerHTML.includes('Qinghe compound'));
-  if(p){const hd=[...p.children].find(x=>x.tagName==='DIV'&&x.textContent.includes('Qinghe compound'));let n=hd;const kill=[];while(n){if(n!==hd&&!n.classList.contains('bl'))break;kill.push(n);n=n.nextElementSibling;}const at=n;kill.forEach(x=>x.remove());
-   const b=btn('🔨 生产与营建','🔨 Production & buildings',()=>{showCamp();dynastyUI(HOME,'production');});b.id='cvCompound';b.style.cssText='display:block;margin-top:6px';p.insertBefore(b,at);}}}catch(e){}return r;};}
-{const old=dynastyUI;dynastyUI=function(id,tab){const r=old.apply(this,arguments);try{const d=$('cDynasty');if(d&&COUNCIL_UI.tab==='production'&&COUNCIL_UI.id===HOME&&!d.querySelector('.sw-compound')){
-  const box=document.createElement('div');box.style.cssText='margin:8px 0;padding:6px 8px;border:1px solid rgba(244,210,122,.35);border-radius:6px';compoundRows(box,()=>dynastyUI(HOME,'production'));
-  const foot=d.querySelector('.management-footer');if(foot)foot.parentElement.insertBefore(box,foot);else d.appendChild(box);}}catch(e){}return r;};}
 // Trade: the three nearest markets open; farther ones fold to their heading (click to open) instead of a wall of buy buttons.
 let MKT_OPEN={};
 function marketFold(){const d=$('cDynasty');if(!d)return;const rows=[...d.querySelectorAll('.dy-market-row:not(.roadside-sales)')];rows.forEach((row,i)=>{const h=row.querySelector('h3');if(!h||row.dataset.fold)return;row.dataset.fold=1;

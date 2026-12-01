@@ -86,11 +86,11 @@ function whPallet(k,n,S){const key=k+'|'+n+'|'+S;let c=WH.cache.get(key);if(c)re
   c=mkCanvas(Math.ceil(W*S),Math.ceil(Hh*S));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.scale(S,S);x.translate(2,Hh-3);whPalletPaint(x,k,n);c._oy=Hh-3;c._ox=2;WH.cache.set(key,c);return c;}
 // ------------------------------------------------------------------ layout
 function whLevel(s){return Math.max(0,Math.min(3,s.bld.store||0));}
-function whGeom(R,lv){const halls=lv===0?[R.x-WH.HW/2]:[R.x-145,R.x+12],floors=Math.max(1,lv-0)-(lv>=1?0:0),F=lv<=1?1:lv;const pal=[];
+function whGeom(R,lv){const halls=R.model==='granary'?[R.x-200,R.x-66,R.x+68]:lv===0?[R.x-WH.HW/2]:[R.x-145,R.x+12],floors=Math.max(1,lv-0)-(lv>=1?0:0),F=R.model==='granary'?1:lv<=1?1:lv;const pal=[];
   for(let f=0;f<F;f++)for(let h=0;h<halls.length;h++)for(let c=0;c<4;c++){const px=halls[h]+2+c*WH.PAW,yf=R.y-f*WH.FH;pal.push({i:pal.length,f,h,c,px:px+WH.WALKD*WH.SK,py:yf-WH.WALKD*WH.DP,sx:px+1.5*WH.C+WH.SK,sy:yf-3});}
   return {R,lv,halls,F,pal,E:{x:R.x,y:R.y+24},stairX:[R.x-10,R.x+10]};}
 function whFloorY(G,f){return G.R.y-f*WH.FH;}
-function whPath(G,p,from){const P=[{x:from.x,y:from.y,f:-1}];const yb=G.R.y;
+function whPath(G,p,from){let P=[{x:from.x,y:from.y,f:-1}];if(Math.hypot(from.x-G.E.x,from.y-G.E.y)>90){const route=villageRoute(from,G.E);if(!route)return null;P=route.map(p=>({x:p[0],y:p[1],f:-1}));}const yb=G.R.y;
   if(p.f===0){P.push({x:p.sx,y:yb+6,f:-1},{x:p.sx,y:p.sy,f:0});return P;}
   P.push({x:G.stairX[0],y:yb+6,f:-1},{x:G.stairX[0],y:yb-3,f:0});let side=0;
   for(let f=0;f<p.f;f++){side=1-side;P.push({x:G.stairX[side],y:whFloorY(G,f+1)-3,f:f+1});}
@@ -103,8 +103,11 @@ let G_WHY=0;
 function whGoods(s){const out=[];for(const k in s.st){if(!(s.st[k]>0)||WH_EXCL.has(k)||(typeof EQ!=='undefined'&&EQ.includes(k)))continue;out.push(k);}const o=k=>{const i=WH_ORDER.indexOf(k);return i<0?999:i;};return out.sort((a,b)=>o(a)-o(b)||a.localeCompare(b));}
 function whPendingSpx(id){const X=typeof SPX!=='undefined'?SPX.cur:null;const o={};if(!X||X.id!==id||X.out||!X.target)return o;for(const k in X.target)o[k]=Math.max(0,(X.target[k]||0)-(X.tally[k]||0));return o;}
 function whTarget(s,id,k){const pend=whPendingSpx(id)[k]||0;const v=Math.max(0,(s.st[k]||0)-pend);return v>0?Math.ceil(v/WH.UPB-1e-9):0;}
-function whTown(id){return WH.towns[id]||null;}
-function whBuild(id,s,G){const T={id,lv:G.lv,G,P:G.pal.map(()=>null),jobs:[],over:{},nid:1};for(const k of whGoods(s))whFill(T,k,whTarget(s,id,k));WH.towns[id]=T;return T;}
+function whTownKey(id,key='store:0'){return key==='store:0'?id:id+'|'+key;}
+function whTown(id,key='store:0'){return WH.towns[whTownKey(id,key)]||null;}
+function whSignature(id){const s=CG.T[id];return STORE_KEYS.map(k=>s.bld[k]||0).join(',')+':'+(s.bld.granary||0);}
+function whStorageTarget(T,s,k){return warehouseAssigned(T.id,k)===T.recordKey?whTarget(s,T.id,k):0;}
+function whBuild(id,s,G){const recordKey=G.R.k||'store:0',T={id,recordKey,sig:whSignature(id),lv:G.lv,G,P:G.pal.map(()=>null),jobs:[],over:{},nid:1,lastT:null};for(const k of whGoods(s))if(warehouseAssigned(id,k)===recordKey)whFill(T,k,whTarget(s,id,k));WH.towns[whTownKey(id,recordKey)]=T;return T;}
 function whOf(T,k){return T.P.map((p,i)=>p&&p.k===k?i:-1).filter(i=>i>=0);}
 function whShown(T,k){let n=0;for(const p of T.P)if(p&&p.k===k)n+=p.n;return n;}
 // t281: free pallets are taken column by column across halls and floors, so upper floors fill as evenly as the ground floor
@@ -115,7 +118,7 @@ function whFill(T,k,n){while(n>0){let i=whOf(T,k).find(i=>T.P[i].n<WH.BPP);if(i=
 function whTake(T,k,n){const L=whOf(T,k).reverse();for(const i of L){if(n<=0)break;const busy=T.jobs.some(j=>j.pi===i);const a=Math.min(n,T.P[i].n);T.P[i].n-=a;n-=a;if(!T.P[i].n&&!busy)T.P[i]=null;}return n;}
 function whCommitted(T,k){let n=whShown(T,k);for(const j of T.jobs){if(j.k!==k)continue;if(j.type==='in'&&!j.done)n++;if(j.type==='out'&&!j.picked)n--;}return n;}
 function whSync(T,s){const id=T.id,ks=new Set([...whGoods(s),...T.P.filter(Boolean).map(p=>p.k),...T.jobs.map(j=>j.k)]);
-  for(const k of ks){T.over[k]=0;let tgt=whTarget(s,id,k);const cap=(whOf(T,k).length+T.P.filter(p=>!p).length)*WH.BPP;if(tgt>cap){T.over[k]=tgt-cap;tgt=cap;}
+  for(const k of ks){T.over[k]=0;let tgt=whStorageTarget(T,s,k);const cap=(whOf(T,k).length+T.P.filter(p=>!p).length)*WH.BPP;if(tgt>cap){T.over[k]=tgt-cap;tgt=cap;}
     let diff=tgt-whCommitted(T,k);
     if(Math.abs(diff)>WH.LAG){const sn=diff-Math.sign(diff)*WH.LAG;if(sn>0)whFill(T,k,sn);else whTake(T,k,-sn);WH.stats.snap+=Math.abs(sn);diff-=sn;}
     while(diff!==0&&T.jobs.length<WH.MAXJ){const j=diff>0?whSpawnIn(T,k):whSpawnOut(T,k);if(!j)break;diff+=diff>0?-1:1;}}
@@ -123,10 +126,10 @@ function whSync(T,s){const id=T.id,ks=new Set([...whGoods(s),...T.P.filter(Boole
 function whEntry(T){const X=typeof SPX!=='undefined'?SPX.cur:null;if(X&&X.id===T.id&&!X.out&&X.pile)return {x:X.pile.x,y:X.pile.y+20};return T.G.E;}
 function whSpawnIn(T,k){let i=whOf(T,k).find(i=>T.P[i].n+T.jobs.filter(j=>j.pi===i&&j.type==='in').length<WH.BPP);if(i==null){i=whFree(T);if(i<0)return null;T.P[i]={k,n:0};}
   if(T.jobs.filter(j=>j.pi===i).length>=2)return null;const p=T.G.pal[i],e=whEntry(T),off=(T.nid%3-1)*6;const P=whPath(T.G,{...p,sx:p.sx+off},{x:e.x+off,y:e.y});
-  const j={id:T.nid++,type:'in',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:true,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
+  if(!P)return null;const j={id:T.nid++,type:'in',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:true,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
 function whSpawnOut(T,k){const L=whOf(T,k).filter(i=>T.P[i].n-T.jobs.filter(j=>j.pi===i&&j.type==='out'&&!j.picked).length>0);if(!L.length)return null;const i=L[L.length-1];
   if(T.jobs.filter(j=>j.pi===i).length>=2)return null;const p=T.G.pal[i],e=T.G.E,off=(T.nid%3-1)*6;const P=whPath(T.G,{...p,sx:p.sx+off},{x:e.x+off,y:e.y});
-  const j={id:T.nid++,type:'out',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:false,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
+  if(!P)return null;const j={id:T.nid++,type:'out',k,pi:i,P,L:whPathLen(P),d:0,st:'walk',hold:false,ph:0,sp:T.nid%2?'porter':'vil_b',x:e.x,y:e.y,f:-1,ang:-Math.PI/2,t:0};T.jobs.push(j);return j;}
 function whStep(T,dt){G_WHY=T.G.R.y+4;for(const j of T.jobs){
     if(j.st==='walk'||j.st==='back'){const dir=j.st==='walk'?1:-1;const step=WH.SPD*dt;j.d=Math.max(0,Math.min(j.L,j.d+step*dir));const q=whAt(j.P,j.d);j.x=q.x;j.y=q.y;j.f=q.f;j.ang=dir>0?q.ang:q.ang+Math.PI;j.ph+=step/18;j.mv=true;
       if(dir>0&&j.d>=j.L&&T.jobs.some(o=>o!==j&&o.pi===j.pi&&o.st==='act')){j.st='wait';j.mv=false;j.ang=-Math.PI/2;}
@@ -178,9 +181,9 @@ function whFront(g,G,f,x0,x1,art,open){if(open)return;
  whDrawRail(g,G,f,x0,x1);
  const y=whFloorY(G,f),top=y-WH.FH+4;g.fillStyle='#65472e';for(const x of [x0-2,x1-1])g.fillRect(x,top,2.5,y-top+3);g.fillStyle='#b09364';g.fillRect(x0,top,x1-x0,1.5);
 }
-function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const id=scene.id,lv=whLevel(s),G=whGeom(R,lv);let T=whTown(id);
-  if(!T||T.lv!==lv||T.G.R.x!==R.x||T.G.R.y!==R.y)T=whBuild(id,s,G);
-  const t=CVIL.t||0,dt=WH.lastT==null?0:Math.max(0,Math.min(.1,t-WH.lastT));WH.lastT=t;
+function whDraw(add,g,scene,s,key='store:0'){const R=scene.byKey[key];if(!R)return;if(key!=='store:0'&&!R.built)return;if(key==='store:0'&&!R.built&&warehouseRecords(scene.id).some(r=>r.level))return;const id=scene.id,lv=s.bld[warehouseBldKey(key)]||0,G=whGeom(R,lv);let T=whTown(id,key);
+  if(!T||T.sig!==whSignature(id)||T.lv!==lv||T.G.R.x!==R.x||T.G.R.y!==R.y)T=whBuild(id,s,G);
+  const t=CVIL.t||0,prior=key==='store:0'?WH.lastT:T.lastT,dt=prior==null?0:Math.max(0,Math.min(.1,t-prior));if(key==='store:0')WH.lastT=t;else T.lastT=t;
   const X=typeof SPX!=='undefined'?SPX.cur:null;if(X&&X.id===id&&!X.out&&X.piled)X.piled.length=0;// spoils loads go straight onto the pallets
   whSync(T,s);whStep(T,dt);
   whArtLoad();
@@ -191,14 +194,43 @@ function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const
       else{for(const x0 of hx){if(!open)whDrawWall(g,G,f,x0,x0+WH.HW);whDrawFloor(g,G,f,x0,x0+WH.HW,open);}
       if(f>0&&hx.length>1)whDrawFloor(g,G,f,hx[0]+WH.HW,hx[1],false);}
       for(const p of G.pal){if(p.f!==f)continue;const pl=T.P[p.i];if(!pl)continue;const c=whPallet(pl.k,pl.n,S);g.drawImage(c,p.px-c._ox,p.py-c._oy,c.width/S,c.height/S);}
-      for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);
+      for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);if(f===0){whDrawReceiving(g,scene,R);for(const fn of scene.storageDraws?.get(R.k)||[])fn();}
       if(f<G.F-1&&hx.length>1){if(!art||!whArtDraw(g,f%2?'stairL':'stairR',G.stairX[f%2],yf))whDrawStairs(g,G,f);for(const j of T.jobs)if(j.f===f+.5)whDrawWorker(g,j,S);}
       for(const x0 of hx)whFront(g,G,f,x0,x0+WH.HW,art,open);}
     if(!open){for(const x0 of hx){if(art)whArtDraw(g,'roof',x0,whFloorY(G,G.F));else{whDrawRoof(g,G,x0,x0+WH.HW);whDrawPosts(g,G,x0,x0+WH.HW);}}
       if(R.construction&&lv<3){const yt=whFloorY(G,G.F)-2;g.strokeStyle='rgba(120,96,50,.8)';g.lineWidth=1;for(const x0 of hx){for(const x of [x0,x0+WH.HW/2,x0+WH.HW]){g.beginPath();g.moveTo(x,yt);g.lineTo(x,yt-WH.FH);g.stroke();}g.beginPath();g.moveTo(x0,yt-WH.FH*.5);g.lineTo(x0+WH.HW,yt-WH.FH*.5);g.stroke();}}}});
+  if(R.model==='granary')add(R.y+7,()=>{g.fillStyle='#4f3826';g.fillRect(R.x-29,R.y-49,58,16);g.strokeStyle='#bda477';g.lineWidth=1;g.strokeRect(R.x-29,R.y-49,58,16);g.fillStyle='#ead9ae';g.textAlign='center';g.font='bold 11px serif';g.fillText(Tz('粮仓','Granary'),R.x,R.y-37);});
   for(const j of T.jobs)if(j.f===-1)add(j.y,()=>{if(WH_ART.ok||WH_ART.failed)whDrawWorker(g,j,whDev(g));});
   for(const p of G.pal){const pl=T.P[p.i];if(!pl)continue;const v=Math.floor(s.st[pl.k]||0);CVIL.hot.push({r:[p.px-2,p.py-WH.PT-WH.L*WH.H-3*WH.DP,p.px+3*WH.C+3*WH.SK,p.py+2],t:`${vcName(pl.k)} ${v}\n${pl.n} ${Ts('垛','blocks')} × ${WH.UPB}${T.over[pl.k]?` · ${Ts('仓满','store full')} +${T.over[pl.k]}`:''}`});}
-  CVIL.hot.push({r:[R.x-150,R.y-WH.FH*G.F-20,R.x+150,R.y+12],t:`${Ts('仓廒','Storehouse')} · ${Ts(['露天货场','两座仓房','两层仓楼','三层仓楼'][lv],['open yard','two halls','two floors','three floors'][lv])}\n${Ts('每垛','one block =')} ${WH.UPB} · ${Ts('每托盘','per pallet')} ${WH.BPP}`});}
-townStocks=function(add,g,scene,s){whDraw(add,g,scene,s);const arm=scene.byKey.armoury,kit=EQ.filter(k=>s.eq[k]>0);if(arm&&kit.length)add(arm.y-8,()=>kit.slice(0,12).forEach((k,i)=>songGoods(g,k,arm.x-80+i%4*45,arm.y-72+Math.floor(i/4)*23,.5,true)));};
-{const old=townBuilding;townBuilding=function(add,g,r,s,t){if(r.model==='store')return;return old.apply(this,arguments);};}
+  CVIL.hot.push({r:[R.x-150,R.y-WH.FH*G.F-20,R.x+150,R.y+12],t:`${R.model==='granary'?Ts('粮仓','Granary'):Ts('仓廒','Storehouse')} · ${R.model==='granary'?grainCap(id)+' '+Ts('粮','grain')+' · ':''}${Ts(['露天货场','两座仓房','两层仓楼','三层仓楼'][lv],['open yard','two halls','two floors','three floors'][lv])}\n${Ts('每垛','one block =')} ${WH.UPB} · ${Ts('每托盘','per pallet')} ${WH.BPP}`});}
+townStocks=function(add,g,scene,s){for(const r of scene.stock)whDraw(add,g,scene,s,r.k);if(scene.byKey['dev:granary']?.built)whDraw(add,g,scene,s,'dev:granary');const arm=scene.byKey.armoury,kit=EQ.filter(k=>s.eq[k]>0);if(arm&&kit.length)add(arm.y-8,()=>kit.slice(0,12).forEach((k,i)=>songGoods(g,k,arm.x-80+i%4*45,arm.y-72+Math.floor(i/4)*23,.5,true)));};
+{const old=townBuilding;townBuilding=function(add,g,r,s,t){if(r.model==='store'||r.model==='granary'){if(r.construction&&!r.built)add(r.y,()=>townFoundation(g,r,t));return;}return old.apply(this,arguments);};}
 window.__wh={WH,WH_ART,WH_KIT,whArt,whBlkKey,whTown,whShown,whTarget,whGeom,whLevel,whBuild,whSync,whStep,whSlot,whBlockSprite,whPallet,V:WH.V};
+
+// An explicit doorway segment is allowed into a storage building; ordinary routes stay outside.
+function whBay(r){return {dock:{x:r.x+18,y:r.y+32},feet:{x:r.x+18,y:r.y+8},goods:{x:r.x-4,y:r.y-10}};}
+function whBayPath(from,r,enter=true,to=null){const b=whBay(r),route=villageRoute(enter?from:b.dock,enter?b.dock:to);if(!route)return null;
+ return enter?[...route,[b.feet.x,b.feet.y]]:[[from.x,from.y],[b.dock.x,b.dock.y],...route.slice(1)];
+}
+function whResourceBuilding(scene,k,point){const r=townStore(k);if(!r||!['store','granary'].includes(r.model))return null;const p=townWarehousePoint(r);return Math.hypot(point.x-p.x,point.y-p.y)<2?r:null;}
+function whActorAdd(add,scene,actor,draw){const key=actor.storageKey||actor.storageTo?.k||actor.storageFrom?.k,r=scene.byKey[key];
+ if(r&&actor.y<=r.y+14&&actor.y>=r.y-60&&Math.abs(actor.x-r.x)<(r.model==='granary'?215:150)){scene.storageDraws=scene.storageDraws||new Map();if(!scene.storageDraws.has(key))scene.storageDraws.set(key,[]);scene.storageDraws.get(key).push(draw);}else add(actor.y,draw);
+}
+function whReceive(scene,r,k,n){scene.storageReceipts=scene.storageReceipts||[];scene.storageReceipts.push({key:r.k,k,n,t:CVIL.t});scene.storageReceipts=scene.storageReceipts.slice(-12);}
+function whDrawReceiving(g,scene,r){whArtDraw(g,'pallet',r.x-16,r.y+1);const lots=(scene.storageReceipts||[]).filter(l=>l.key===r.k).slice(-3);for(const [i,l]of lots.entries())songGoods(g,l.k,r.x-4+i*3,r.y-10-i*4,.31,EQ.includes(l.k));}
+{const old=townJob;townJob=function(scene,options){const job=old.apply(this,arguments);if(!job)return job;const to=whResourceBuilding(scene,job.k,options.to),from=whResourceBuilding(scene,job.k,options.from);
+ if(to){const P=whBayPath(options.from,to);if(P){job.storageTo=to;job.storageKey=to.k;job.storageDrop=whBay(to).goods;job.P=P;job.L=vcLen(P);job.to=whBay(to).feet;const done=job.done;job.done=()=>{whReceive(scene,to,job.k,job.n);done?.();};}}
+ if(from){const P=whBayPath(whBay(from).feet,from,false,options.to);if(P){job.storageFrom=from;job.storageKey=from.k;job.storagePickup=whBay(from).goods;job.P=P;job.L=vcLen(P);job.from=whBay(from).feet;}}
+ return job;
+};}
+{const old=townJobStep;townJobStep=function(job,dt){if(job.state==='storageExit'){job.exitD=Math.min(job.exitL,job.exitD+70*dt);const p=vcAlong(job.exitP,job.exitD);job.x=p.x;job.y=p.y;job.face=p.f;job.phase+=dt*2;if(job.worker){job.worker.x=p.x;job.worker.y=p.y;job.worker.resident.position={x:p.x,y:p.y};}if(job.exitD>=job.exitL){job.state='done';if(job.worker)job.worker._busy=false;}return;}
+ const scene=townScene();if(job._residentQueued&&job.state==='queued'&&job.storageFrom){const r=job.storageFrom;job.P[0]=[whBay(r).feet.x,whBay(r).feet.y];}
+ const result=old.apply(this,arguments);
+ const handling=job.state==='pickup'?job.storagePickup:job.state==='unload'?job.storageDrop:null;if(handling){job.face=angLerp(job.face,Math.atan2(handling.y-job.y,handling.x-job.x),easeK(10,dt));if(job.worker)job.worker.f=job.face;}
+ if(job.storageFrom&&job.state==='approach'&&!job.storageApproach){job.storageApproach=true;const p=job.worker;const P=whBayPath(p,job.storageFrom);if(P){job.approach=P;job.approachLength=vcLen(P);job.approachDistance=0;}}
+ if(job.storageFrom&&job.state==='done'){const b=whBay(job.storageFrom);job.exitP=[[job.x,job.y],[b.dock.x,b.dock.y]];job.exitL=vcLen(job.exitP);job.exitD=0;job.state='storageExit';if(job.worker)job.worker._busy=true;}
+ return result;
+};}
+
+function whModelIcon(kind){const c=mkCanvas(500,210),paint=()=>{const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);const R={x:250,y:182,model:kind==='granary'?'granary':'store'},G=whGeom(R,1);for(const x of G.halls)whArtDraw(g,'back0',x,R.y);for(const p of G.pal.slice(0,kind==='granary'?5:3)){const pal=whPallet(kind==='granary'?'grain':'timber',18,1);g.drawImage(pal,p.px-pal._ox,p.py-pal._oy,pal.width,pal.height);}for(const x of G.halls){whFront(g,G,0,x,x+WH.HW,true,false);whArtDraw(g,'roof',x,R.y-WH.FH);}};whArtLoad();if(WH_ART.ok)paint();else WH_ART.img?.addEventListener('load',paint,{once:true});return c;}
+{const old=productionModelIcon;productionModelIcon=function(k){return k==='granary'||k==='store'?whModelIcon(k):old.apply(this,arguments);};}

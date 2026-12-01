@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v1.00 — Village Storehouses
+
+A dedicated wide, single-storey granary holds 8,000 grain at level 1, 12,000 at level 2 and 16,000 at level 3. Each settlement can build up to five separate warehouses through one compact Storehouses card. Construction uses local materials and the existing completion schedule. Storage models display their assigned local stock without duplicating inventory.
+
+Porters walk through loading bays, lift goods from indoor pallets and place incoming loads onto receiving pallets. The lower Qinghe compound building list is merged into the main Production & buildings menu; paid legacy upgrades and their existing benefits are preserved. Its duplicate buildings use the matching existing models.
+
+The village square sits farther south, clear of the road. A new rendered Song timber stage replaces the primitive stage. Edict envoys dismount, climb the steps and present the proclamation on its deck; text acknowledgement remains available on desktop and phone. The artwork and exact prompt are recorded in [stage artwork](art/stage-v100.md).
+
+Checks: `storage-buildings.cjs` covers paid construction, capacity, five-warehouse limit, save/load and legacy migration; `storage-handoffs-stage.cjs` covers indoor placement, continuous worker movement, unchanged resource ledgers, road clearance, stage presentation and phone acknowledgement. Nearby regressions passed: `warehouse.cjs`, `warehouse-visibility.cjs`, `spoils-scene.cjs`, `food.cjs`, `village-work-actions.cjs`, `edict-text.cjs`, `compact-village.cjs`, `town-square.cjs` and `governor-proposals.cjs`.
+
 ### v0.99 — Open Warehouse
 
 Warehouse deliveries, collection, tool use, work and resting now use the visible loading apron instead of old painted-building coordinates. Ordinary walkers route around the warehouse footprint. Open front bays retain structural posts and rails while exposing porters and goods on each floor; warehouse stock, loading and casualties remain unchanged.

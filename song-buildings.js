@@ -40,7 +40,7 @@ function songBuildingPlacement(r){const spec=songBuildingSpec(r);if(!spec)return
  if(r.k==='yard'){at.y-=120;}else if(r.k==='stable'){at.y-=125;}return at;
 }
 function songBuildingPoint(r,kind='input'){
- if(r.model==='store'&&typeof townWarehousePoint==='function')return townWarehousePoint(r,kind);
+ if((r.model==='store'||r.model==='granary')&&typeof townWarehousePoint==='function')return townWarehousePoint(r,kind);
  const at=songBuildingPlacement(r),p=at?.spec[kind==='output'?'output_rack_wu_from_anchor':'input_pile_wu_from_anchor'];
  return at&&p?{x:at.x+p.x,y:at.y+p.y}:{...r.door};
 }
@@ -53,7 +53,7 @@ const SONG_INTERIORS={
  market:{stations:[{x:0,y:-50,act:'count',dir:3},{x:50,y:-40,act:'stack',dir:3}],fixtures:[[-26,-91,27,-63],[35,-90,70,-54]]},
  weaver:{stations:[{x:-34,y:-56,act:'weave',dir:3},{x:36,y:-57,act:'weave',dir:3}],fixtures:[[-60,-108,-15,-69],[18,-105,61,-70]]}
 };
-function songBuildingStations(r){if(r.model==='store'&&typeof townWarehousePoint==='function')return [{...townWarehousePoint(r,'work'),act:'stack',dir:3}];const at=songBuildingPlacement(r);return at?(SONG_INTERIORS[at.key]?.stations||at.spec.stations_wu_from_anchor||[]).map(p=>({...p,x:at.x+p.x,y:at.y+p.y})):[];}
+function songBuildingStations(r){if((r.model==='store'||r.model==='granary')&&typeof townWarehousePoint==='function')return [{...townWarehousePoint(r,'work'),act:'stack',dir:3}];const at=songBuildingPlacement(r);return at?(SONG_INTERIORS[at.key]?.stations||at.spec.stations_wu_from_anchor||[]).map(p=>({...p,x:at.x+p.x,y:at.y+p.y})):[];}
 function songBuildingFixtures(r){const at=songBuildingPlacement(r);return at?(SONG_INTERIORS[at.key]?.fixtures||[]).map(box=>({box:[at.x+box[0],at.y+box[1],at.x+box[2],at.y+box[3]],at})):[];}
 function songBuildingFurniture(add,g,r){
  for(const {box,at}of songBuildingFixtures(r))add(box[3]+.1,()=>{
