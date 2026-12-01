@@ -172,6 +172,12 @@ function whDrawRoof(g,G,x0,x1){const y=whFloorY(G,G.F)+2,D=5.5*WH.DP,S=5.5*WH.SK
   g.fillStyle='#3a3834';for(const xe of [x0-10,x1+10]){g.beginPath();g.moveTo(xe,y+3);g.quadraticCurveTo(xe+(xe<x0?-3:3),y-1,xe+(xe<x0?-4:4),y-5);g.lineTo(xe+(xe<x0?1:-1),y-1);g.fill();}}
 function whDrawPosts(g,G,x0,x1){const yt=whFloorY(G,G.F)+2,yb=G.R.y+4;g.fillStyle='#5a3a22';for(const x of [x0-2,x1-1])g.fillRect(x,yt,3,yb-yt);g.fillStyle='rgba(255,230,180,.18)';for(const x of [x0-2,x1-1])g.fillRect(x,yt,1,yb-yt);}
 function whDrawRail(g,G,f,x0,x1){if(f===0)return;const y=whFloorY(G,f);g.strokeStyle='#5e4026';g.lineWidth=.6;g.beginPath();g.moveTo(x0,y-4.5);g.lineTo(x1,y-4.5);g.stroke();for(let x=x0;x<=x1;x+=WH.PAW){g.fillStyle='#5e4026';g.fillRect(x-.4,y-4.5,.8,4.5);}}
+// Keep the hall structure, but expose the loading bays and their occupants.
+function whFront(g,G,f,x0,x1,art,open){if(open)return;
+ if(art){g.save();g.globalAlpha*=.12;whArtDraw(g,f?'frontU':'front0',x0,whFloorY(G,f));g.restore();}
+ whDrawRail(g,G,f,x0,x1);
+ const y=whFloorY(G,f),top=y-WH.FH+4;g.fillStyle='#65472e';for(const x of [x0-2,x1-1])g.fillRect(x,top,2.5,y-top+3);g.fillStyle='#b09364';g.fillRect(x0,top,x1-x0,1.5);
+}
 function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const id=scene.id,lv=whLevel(s),G=whGeom(R,lv);let T=whTown(id);
   if(!T||T.lv!==lv||T.G.R.x!==R.x||T.G.R.y!==R.y)T=whBuild(id,s,G);
   const t=CVIL.t||0,dt=WH.lastT==null?0:Math.max(0,Math.min(.1,t-WH.lastT));WH.lastT=t;
@@ -187,7 +193,7 @@ function whDraw(add,g,scene,s){const R=scene.byKey['store:0'];if(!R)return;const
       for(const p of G.pal){if(p.f!==f)continue;const pl=T.P[p.i];if(!pl)continue;const c=whPallet(pl.k,pl.n,S);g.drawImage(c,p.px-c._ox,p.py-c._oy,c.width/S,c.height/S);}
       for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);
       if(f<G.F-1&&hx.length>1){if(!art||!whArtDraw(g,f%2?'stairL':'stairR',G.stairX[f%2],yf))whDrawStairs(g,G,f);for(const j of T.jobs)if(j.f===f+.5)whDrawWorker(g,j,S);}
-      for(const x0 of hx){if(art){if(!open)whArtDraw(g,f?'frontU':'front0',x0,yf);}else whDrawRail(g,G,f,x0,x0+WH.HW);}}
+      for(const x0 of hx)whFront(g,G,f,x0,x0+WH.HW,art,open);}
     if(!open){for(const x0 of hx){if(art)whArtDraw(g,'roof',x0,whFloorY(G,G.F));else{whDrawRoof(g,G,x0,x0+WH.HW);whDrawPosts(g,G,x0,x0+WH.HW);}}
       if(R.construction&&lv<3){const yt=whFloorY(G,G.F)-2;g.strokeStyle='rgba(120,96,50,.8)';g.lineWidth=1;for(const x0 of hx){for(const x of [x0,x0+WH.HW/2,x0+WH.HW]){g.beginPath();g.moveTo(x,yt);g.lineTo(x,yt-WH.FH);g.stroke();}g.beginPath();g.moveTo(x0,yt-WH.FH*.5);g.lineTo(x0+WH.HW,yt-WH.FH*.5);g.stroke();}}}});
   for(const j of T.jobs)if(j.f===-1)add(j.y,()=>{if(WH_ART.ok||WH_ART.failed)whDrawWorker(g,j,whDev(g));});

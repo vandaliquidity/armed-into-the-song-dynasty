@@ -1,7 +1,7 @@
 'use strict';
 // Physical presentation of work. These buffers never own campaign inventory.
 function townWorkBuffers(scene,r){scene.workBuffers=scene.workBuffers||new Map();if(!scene.workBuffers.has(r.k))scene.workBuffers.set(r.k,{input:{},bench:{},output:{}});return scene.workBuffers.get(r.k);}
-function townToolPoint(r){const a=songBuildingPlacement(r);return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
+function townToolPoint(r){if(r.model==='store')return townWarehousePoint(r,'tool');const a=songBuildingPlacement(r);return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
 function townToolKind(act){return {hammer:'hammer',tend:'tongs',weave:'needle',count:'brush',stir:'ladle',pour:'ladle',lift:'basket',stack:'basket',push:'shovel'}[act]||'hammer';}
 function townWorkGoal(p,point,stage,dt,delay=.45){const a=p._activity;p._work.x=point.x;p._work.y=point.y;p._work.busy=['takeTool','returnTool','takeInput','placeInput','takeOutput','placeOutput'].includes(stage);p._work.act=p._work.busy?'lift':p._work.act;if(a.stage!==stage){a.stage=stage;a.elapsed=0;}if(Math.hypot(p.x-point.x,p.y-point.y)>17){a.elapsed=0;return false;}a.elapsed+=dt;return a.elapsed>=delay;}
 function townConfigureWork(scene,p,r,work,busy,index){
@@ -34,7 +34,7 @@ function townConfigureWork(scene,p,r,work,busy,index){
 }
 function townRestWork(scene,p,r,work,index){
  const a=p._activity,at=songBuildingPlacement(r),side=index%2?-1:1;
- const target={x:(at?.x||r.x)+side*Math.min(28,(at?.w||r.w)*.14),y:(at?.y||r.y)-22};
+ const target=r.model==='store'?townWarehousePoint(r,'seat'):{x:(at?.x||r.x)+side*Math.min(28,(at?.w||r.w)*.14),y:(at?.y||r.y)-22};
  const nav=townNav(),cell=villageNearest(nav,target.x,target.y);work.x=(cell%nav.W+.5)*nav.C;work.y=(Math.floor(cell/nav.W)+.5)*nav.C;
  work.busy=false;work.rest=true;work.dir=1;const reached=Math.hypot(p.x-work.x,p.y-work.y)<7;
  a.stage=reached?'sit':'walkToSeat';a.cargo=null;

@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v0.99 — Open Warehouse
+
+Warehouse deliveries, collection, tool use, work and resting now use the visible loading apron instead of old painted-building coordinates. Ordinary walkers route around the warehouse footprint. Open front bays retain structural posts and rails while exposing porters and goods on each floor; warehouse stock, loading and casualties remain unchanged.
+
+Checks: `warehouse-visibility.cjs` verifies walkable exterior handoff points and actual rendered porter visibility on every floor of levels 1–3, with desktop/phone captures; `warehouse.cjs` and `village-work-actions.cjs` verify inventory and worker cycles.
+
 ### v0.98 — Living Village
 
 The actual legacy paddy-field drawing pass has been removed from the campaign map; productive grain nodes remain. Supply posts, fortified supply camps and trade waystations use distinct rendered Song buildings. Warehouse porters bend and keep their hands on goods while lifting and placing them, with no airborne cargo arc. Other delivery porters use timed pickup and set-down phases. Wounded lie head-to-pillow along the hospital beds. Cattle, sheep, unmounted horses and chickens now share textured 2.5D artwork with standing and opposing walking poses, correctly grounded feet and species-appropriate scale. The same cattle/sheep art is used in campaign herds, town arrivals and the ranch.
