@@ -31,3 +31,11 @@ const SONG_WORK_ACTION={hammer:'hammer',tend:'hammer',stir:'stir',lift:'lift',st
 {const old=vpWorker;vpWorker=function(g,x,y,act,dir,f){if(MODE==='cvil'){songPeopleLoad();const key=SONG_WORK_ACTION[act]||'lift',n=(f%6+6)%6,phase=n===0?0:1+Math.floor((n-1)*4/5),pose=SONG_PEOPLE.poses.get('work:'+key+':'+((dir%4+4)%4)+':'+phase);if(pose&&songDrawPerson(g,pose,x,y+4,VP.H*SONG_PEOPLE.scale,false)){SONG_PEOPLE.workDraws++;return true;}}return old.apply(this,arguments);};}
 {const old=showCVil;showCVil=function(...args){songPeopleLoad();return old(...args);};}
 window.__songPeople={state:SONG_PEOPLE,load:songPeopleLoad,select:songPersonPose,draw:songDrawPerson,role:songPersonName};
+
+// Goods stay between the hands throughout a pickup or set-down.
+function songHandoffPose(x,y,face,u,from,to){const v=clamp((u-.1)/.8,0,1),e=v*v*(3-2*v),cargo={x:lerp(from.x,to.x,e),y:lerp(from.y,to.y,e)};return {x,y,face,u,cargo,lean:clamp((cargo.x-x)*.35,-10,10)};}
+function songDrawHandoff(g,p,drawCargo){g.save();g.translate(p.x,p.y);g.transform(1,0,-p.lean/28,1,0,0);vpWorker(g,0,0,'lift',((Math.round(p.face/(Math.PI/2))%4)+4)%4,Math.min(5,Math.floor(p.u*6)));g.restore();
+ const hands=[{x:p.cargo.x-4,y:p.cargo.y-3},{x:p.cargo.x+4,y:p.cargo.y-3}];g.save();g.lineCap='round';
+ for(const [i,h]of hands.entries()){const sx=p.x+(i?4:-4)+p.lean,sy=p.y-18;g.strokeStyle='#88704d';g.lineWidth=3.2;g.beginPath();g.moveTo(sx,sy);g.lineTo((sx+h.x)/2,Math.max(sy,h.y)+3);g.lineTo(h.x,h.y);g.stroke();}
+ drawCargo(p.cargo);g.fillStyle='#c6a47c';for(const h of hands){g.beginPath();g.ellipse(h.x,h.y,1.8,1.3,0,0,TAU);g.fill();}g.restore();
+}

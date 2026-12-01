@@ -45,9 +45,30 @@ function townRoadSurface(g,scene,road){
  return g.createPattern(TOWN_PAVING,'repeat');
 }
 function townPaddock(r){return {x0:r.x-160,y0:r.y-100,x1:r.x+160,y1:r.y+40};}
-function townHorseLife(add,g,scene,s,t,dt){const r=scene.byKey.stable,P=townPaddock(r),n=Math.min(7,Math.ceil((s.st.horse||0)/10));scene.horses=scene.horses||[];const R=scene.horseRandom||(scene.horseRandom=srand(scene.identity.seed+913));while(scene.horses.length<n){const i=scene.horses.length;scene.horses.push({x:P.x0+35+i%4*70,y:P.y0+35+Math.floor(i/4)*45,tx:P.x0+40+R()*(P.x1-P.x0-80),ty:P.y0+25+R()*(P.y1-P.y0-50),f:0,phase:R(),v:0,wait:i*.3});}scene.horses.length=n;
+function townHorseLife(add,g,scene,s,t,dt){const r=scene.byKey.stable,P=townPaddock(r),arriving=typeof SPX!=='undefined'&&SPX.cur?.id===scene.id?SPX.cur.target.horse||0:0,n=Math.min(7,Math.ceil(Math.max(0,(s.st.horse||0)-arriving)/10));scene.horses=scene.horses||[];const R=scene.horseRandom||(scene.horseRandom=srand(scene.identity.seed+913));while(scene.horses.length<n){const i=scene.horses.length;scene.horses.push({x:P.x0+35+i%4*70,y:P.y0+35+Math.floor(i/4)*45,tx:P.x0+40+R()*(P.x1-P.x0-80),ty:P.y0+25+R()*(P.y1-P.y0-50),f:0,phase:R(),v:0,wait:i*.3});}scene.horses.length=n;
  for(const h of scene.horses){let moved=0;if(h.wait>0)h.wait-=dt;else if(Math.hypot(h.tx-h.x,h.ty-h.y)<1){h.wait=1+R()*3;h.tx=P.x0+30+R()*(P.x1-P.x0-60);h.ty=P.y0+25+R()*(P.y1-P.y0-50);}else{const a=Math.atan2(h.ty-h.y,h.tx-h.x);moved=moveTo(h,h.tx,h.ty,19,35,dt);h.f=angLerp(h.f,a,easeK(5,dt));h.phase+=moved/30;}add(h.y,()=>songAnimal(g,'horse',h.x,h.y,h.f,moved>.01?1+Math.floor(h.phase*4)%4:0,31));}
  if(r.built){for(let x=P.x0+16;x<P.x1;x+=32){if(Math.abs(x-r.x)>30)add(P.y0,()=>sprProp('fence',x,P.y0,0,1));if(Math.abs(x-r.x)>30)add(P.y1+3,()=>sprProp('fence',x,P.y1+3,0,1));}for(let y=P.y0+16;y<P.y1;y+=32){add(y,()=>sprProp('fence',P.x0,y,1,1));add(y,()=>sprProp('fence',P.x1,y,1,1));}}
 }
 
 function townNearWall(streets,x,y,r=35){return streets.polygon.some((a,i)=>{const b=streets.polygon[(i+1)%streets.polygon.length],dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t)<r;});}
+
+// The warehouse forecourt is reserved before homes and workshops are placed.
+function townSquareGround(g,scene){const q=scene.square;if(!q)return;const [x0,y0,x1,y1]=q.rect,stone=CG.T[scene.id].prosp>=45;
+ g.save();g.fillStyle='#6d695b';g.fillRect(x0-3,y0-3,q.w+6,q.h+6);g.fillStyle=stone?townRoadSurface(g,{...scene,id:scene.id},{}):'#b6a481';g.fillRect(x0,y0,q.w,q.h);
+ g.strokeStyle=stone?'#d3cbb866':'#89775555';g.lineWidth=.7;for(let y=y0+10;y<y1;y+=stone?12:24){g.beginPath();g.moveTo(x0+5,y);g.lineTo(x1-5,y);g.stroke();if(stone)for(let x=x0+((Math.floor((y-y0)/12)%2)*14);x<x1;x+=28){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+12);g.stroke();}}
+ g.strokeStyle='#d9c9a5';g.lineWidth=3;g.strokeRect(x0+4,y0+4,q.w-8,q.h-8);g.restore();
+}
+function townSquareStage(add,g,scene,s,t){const q=scene.square,p=q.stage,roof=s.prosp>=45||s.bld.store>=2;
+ add(p.y-24,()=>{const x=p.x,y=p.y,w=p.w,h=p.h;g.save();g.fillStyle='#3e3020';g.fillRect(x-w/2-3,y-h+8,w+6,h);g.fillStyle='#8b6540';g.fillRect(x-w/2,y-h,w,h);g.fillStyle='#b18c59';g.fillRect(x-w/2,y-h,w,4);g.strokeStyle='#624b32';g.lineWidth=1;for(let xx=x-w/2+10;xx<x+w/2;xx+=11){g.beginPath();g.moveTo(xx,y-h+4);g.lineTo(xx,y);g.stroke();}for(let i=0;i<3;i++){g.fillStyle=['#9c8968','#b3a17c','#c5b58d'][i];g.fillRect(x-20-i*4,y+2+i*3,40+i*8,3);}
+ for(const dx of [-w/2+4,w/2-4]){g.fillStyle='#654328';g.fillRect(x+dx-2,y-h-44,4,h+44);g.fillStyle='#c6a575';g.fillRect(x+dx-2,y-h-44,1,h+44);}
+ if(roof){const top=y-h-45;g.fillStyle='#323c3c';g.beginPath();g.moveTo(x-w/2-12,top+9);g.quadraticCurveTo(x,top-12,x+w/2+12,top+9);g.lineTo(x+w/2+17,top+5);g.lineTo(x+w/2+10,top+15);g.lineTo(x-w/2-10,top+15);g.lineTo(x-w/2-17,top+5);g.closePath();g.fill();g.strokeStyle='#737e75';g.lineWidth=1;for(let i=-5;i<=5;i++){g.beginPath();g.moveTo(x+i*10,top);g.lineTo(x+i*11,top+10);g.stroke();}g.strokeStyle='#b2aa88';g.beginPath();g.moveTo(x-w/2-10,top+13);g.lineTo(x+w/2+10,top+13);g.stroke();}
+ if(vwFestOn(scene.id))for(const dx of [-w/2+4,w/2-4]){g.fillStyle='#a93225';g.beginPath();g.ellipse(x+dx,y-h-18,5,8,0,0,TAU);g.fill();g.fillStyle='#d4ae5d';g.fillRect(x+dx-3,y-h-25,6,2);g.fillRect(x+dx-3,y-h-11,6,2);}
+ g.restore();});
+}
+
+function townRanchHerds(add,g,scene,t,dt){const r=scene.byKey.stable;if(!r.built)return;const P=townPaddock(r),X=typeof SPX!=='undefined'?SPX.cur:null,herds=(CG.lv?.herds||[]).filter(h=>h.own==='qh'&&h.home===scene.id&&!h.with&&h.n>0);
+ const key=herds.map(h=>h.id+':'+h.n).join('|');if(scene.ranchKey!==key){scene.ranchKey=key;scene.ranchAnimals=[];for(const h of herds)for(let i=0;i<Math.min(4,Math.ceil(h.n/8));i++)scene.ranchAnimals.push({kind:h.kind,coat:h.coat||0,x:r.x-95+i*50,y:r.y-65+(h.kind==='cow'?35:0),home:r.x-95+i*50,f:Math.PI/2,ph:i,wait:i});}
+ const shown={};for(const a of scene.ranchAnimals){const total=herds.filter(h=>h.kind===a.kind).reduce((n,h)=>n+h.n,0),pending=X?.id===scene.id?X.target[a.kind]||0:0,limit=Math.ceil(Math.max(0,total-pending)/8);if((shown[a.kind]||0)>=limit)continue;shown[a.kind]=(shown[a.kind]||0)+1;a.wait-=dt;if(a.wait<=0){a.tx=clamp(a.home+Math.sin(t*.13+a.home)*20,P.x0+25,P.x1-25);a.ty=r.y-50+Math.sin(t*.1+a.home)*25;a.wait=2.5;}
+  const dx=(a.tx??a.x)-a.x,dy=(a.ty??a.y)-a.y,d=Math.hypot(dx,dy),move=Math.min(d,8*dt);a.mv=move>.01;if(a.mv){a.f=angLerp(a.f,Math.atan2(dy,dx),Math.min(1,dt*3));a.x+=dx/d*move;a.y+=dy/d*move;a.ph+=move/18;}add(a.y,()=>spxHerdSprite(g,a));
+ }
+}

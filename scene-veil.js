@@ -47,7 +47,7 @@ const VEIL_WARM=['storehouse_a','storehouse_b','treasury','armoury','barracks','
 function veilWarm(){if(VEIL.warmed||window.__noVeilWarm||typeof sprReady==='undefined'||!sprReady||MODE!=='title')return;VEIL.warmed=performance.now();if(VEIL.warmed>VEIL.SLOW){VEIL.warmSkipped=1;return;}// a slow line: the warm-up's megabytes would only queue in front of what the first town really needs
   
   const call=n=>{try{if(typeof window[n]==='function')window[n]();}catch(e){}};
-  ASSETS.tag='warm';try{for(const n of ['songPeopleLoad','songAnimalsLoad','vuLoad','vpLoad','vlLoad','vyLoad','whArtLoad','songBuildingsLoad'])call(n);
+  ASSETS.tag='warm';try{for(const n of ['livestockArtLoad','songPeopleLoad','songAnimalsLoad','vuLoad','vpLoad','vlLoad','vyLoad','whArtLoad','songBuildingsLoad'])call(n);
   // Song sheets that register their cells only when a town needs them: fetch and decode the same URL into the browser's image
   // cache, without slicing, so the on-demand load at entry is quick and the "only when needed" contract holds
   VEIL.keep=[];try{for(const s of ['goods','racks','workshops','gates'])if(typeof SONG_SHEETS!=='undefined'&&SONG_SHEETS[s]&&!SONG_ART.sheets[s]){const im=new Image();im.decoding='async';im.src=`${ART_BASE}song/${SONG_SHEETS[s].file}?v=0.61`;VEIL.keep.push(im);(VEIL.keepBy||(VEIL.keepBy={}))[s]=im;}}catch(e){}}finally{ASSETS.tag='';}

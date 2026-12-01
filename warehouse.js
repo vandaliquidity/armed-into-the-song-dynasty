@@ -135,16 +135,25 @@ function whStep(T,dt){G_WHY=T.G.R.y+4;for(const j of T.jobs){
         else{const pl=T.P[j.pi]||(T.P[j.pi]={k:j.k,n:0});j.to=whSlotXY(T.G.pal[j.pi].px,T.G.pal[j.pi].py,Math.min(WH.BPP-1,pl.n));}}
       if(dir<0&&j.d<=0)j.gone=true;}
     else if(j.st==='wait'){if(!T.jobs.some(o=>o!==j&&o.pi===j.pi&&o.st==='act')){j.st='walk';}}// t281: one porter at a pallet at a time (no double lift)
-    else if(j.st==='act'){j.t+=dt;const dur=j.type==='out'?.45:.6;if(j.t>=dur){if(j.type==='in'){const pl=T.P[j.pi]||(T.P[j.pi]={k:j.k,n:0});if(pl.n<WH.BPP)pl.n++;else whFill(T,j.k,1);j.done=true;j.hold=false;WH.stats.dep++;}j.st='back';}}}
+    else if(j.st==='act'){j.t+=dt;const dur=.9;if(j.t>=dur){if(j.type==='in'){const pl=T.P[j.pi]||(T.P[j.pi]={k:j.k,n:0});if(pl.n<WH.BPP)pl.n++;else whFill(T,j.k,1);j.done=true;j.hold=false;WH.stats.dep++;}j.st='back';}}}
   T.jobs=T.jobs.filter(j=>!j.gone);}
 // ------------------------------------------------------------------ drawing
 function whCarryXY(j){const h=typeof songCarryAnchor==='function'?songCarryAnchor(j.sp,j.x,j.y,j.ang):null;const bob=j.mv?Math.sin(j.ph*Math.PI)*1.2:0;return {x:(h?h.x:j.x)-WH.C/2,y:(h?h.y:j.y-20)+bob+2};}
-function whDrawWorker(g,j,S){const fr=j.mv?frontierWalkFrame(j.sp,j.ph):0;let blk=null;
-  if(j.st==='act'){const hand=whCarryXY(j);const dur=j.type==='out'?.45:.6;let u=Math.min(1,j.t/(j.type==='out'?dur:dur*.75));
-    if(j.type==='out'&&j.from){const a=j.from,b=hand;blk={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u-Math.sin(Math.PI*u)*7};}
-    else if(j.type==='in'&&j.to){const a=hand,b=j.to;const settle=j.t>dur*.75?Math.sin((j.t-dur*.75)/(dur*.25)*Math.PI)*1.2:0;blk={x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u-Math.sin(Math.PI*u)*7-settle};}}
-  else if(j.hold)blk=whCarryXY(j);
-  sprUnit(j.sp,j.x,j.y,9,j.ang,fr,{civilianCarrier:true});if(blk)whDrawBlock(g,j.k,blk.x,blk.y,S);}
+function whHandlingPose(j){const hand=whCarryXY(j);let block=j.hold?hand:null,u=0;
+ if(j.st==='act'){u=clamp(j.t/.9,0,1);const v=clamp((u-.12)/.76,0,1),e=v*v*(3-2*v),from=j.type==='out'?j.from:hand,to=j.type==='out'?hand:j.to;
+  if(from&&to)block={x:lerp(from.x,to.x,e),y:lerp(from.y,to.y,e)};
+ }
+ return {block,u,lean:block?clamp((block.x+WH.C/2-j.x)*.38,-10,10):0};
+}
+function whDrawWorker(g,j,S){const fr=j.mv?frontierWalkFrame(j.sp,j.ph):0,{block,u,lean}=whHandlingPose(j);
+ if(j.st==='act'){g.save();g.translate(j.x,j.y);g.transform(1,0,-lean/28,1,0,0);vpWorker(g,0,0,'lift',3,Math.min(5,Math.floor(u*6)));g.restore();}
+ else sprUnit(j.sp,j.x,j.y,9,j.ang,fr,{civilianCarrier:true});
+ if(block){const hands=[{x:block.x+1,y:block.y-3},{x:block.x+WH.C-1,y:block.y-3}];
+  if(j.st==='act')for(const [i,h]of hands.entries()){const sx=j.x+(i?4:-4)+lean,sy=j.y-18;g.strokeStyle='#88704d';g.lineWidth=3.2;g.lineCap='round';g.beginPath();g.moveTo(sx,sy);g.lineTo((sx+h.x)/2,Math.max(sy,h.y)+3);g.lineTo(h.x,h.y);g.stroke();}
+  whDrawBlock(g,j.k,block.x,block.y,S);
+  if(j.st==='act')for(const h of hands){g.fillStyle='#c6a47c';g.beginPath();g.ellipse(h.x,h.y,1.7,1.3,0,0,TAU);g.fill();}
+ }
+}
 function whPoly(g,pts,fill){g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(const p of pts.slice(1))g.lineTo(p[0],p[1]);g.closePath();g.fillStyle=fill;g.fill();}
 function whDrawFloor(g,G,f,x0,x1,open){const y=whFloorY(G,f),D=5.5*WH.DP,S=5.5*WH.SK;
   if(f===0){whPoly(g,[[x0-2,y+5],[x1+2,y+5],[x1+2,y],[x0-2,y]],open?'rgba(120,100,70,.25)':'#8f8a7c');whPoly(g,[[x0-2,y],[x1+2,y],[x1+2+S,y-D],[x0-2+S,y-D]],open?'rgba(150,126,86,.35)':'#b9a47c');

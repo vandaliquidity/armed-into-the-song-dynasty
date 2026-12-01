@@ -28,7 +28,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   const r3=await play(p,()=>{fresh();spoilsAward({spear:40,dao:20,bow:10},HOME,HOME);});
   ok(r3.target.spear>0&&r3.ended&&r3.full,'battle gear taken at home is carried into the armoury');
   // 4. loot recovered by an interception
-  const q4=await p.evaluate(()=>{fresh();const b=rtSpawn('xia',frXiaSources()[0],60,[],0);const a=CG.armies.find(a=>armyUnits(a).length);b.loot={grain:120,silver:40};b.st='back';const at=tlArmyTile(a);b.trail=[at];b.t=at;let w=false;for(let i=0;i<6&&!w;i++)w=rtIntercept(b,[]);return {w,q:LOGI.scenes.map(s=>s.kind)};});
+  const q4=await p.evaluate(()=>{fresh();const b=rtSpawn('xia',frXiaSources()[0],60,[],0,{kind:'town',id:HOME,t:TL.town[HOME]});const a=CG.armies.find(a=>armyUnits(a).length);b.loot={grain:120,silver:40};b.st='back';const at=tlArmyTile(a);b.trail=[at];b.t=at;let w=false;for(let i=0;i<6&&!w;i++)w=rtIntercept(b,[]);return {w,q:LOGI.scenes.map(s=>s.kind)};});
   ok(q4.w&&q4.q.includes('spx'),'an interception that takes the loot back queues a recovery scene');
   const r4=await play(p,()=>{});ok(r4.target.grain===120&&r4.ended&&r4.full,'the recovered loot plays and counts up');
   // 5. a captured town emptied out through its gate

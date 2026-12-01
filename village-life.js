@@ -67,7 +67,7 @@ function vlDraw(add,s,t,dt){vlLoad();const cut=typeof songBuildingReady==='funct
     const used=W.pts.filter(p=>p.slot>=0&&!p.arr).length,cap=hospCap(id),label=`${Tz('医馆','Hospital')}${lv?' Lv'+lv:''} · ${Tz('床','beds')} ${Math.min(used*VL.FIG,woundedAt(id))}/${cap}`;
     g.font='bold 12px "Noto Serif SC",serif';const w=g.measureText(label).width+14;g.fillStyle='rgba(70,28,14,.9)';g.fillRect(X+8,Y+M.oy-8,w,19);g.strokeStyle='#d9a54a';g.lineWidth=1;g.strokeRect(X+8,Y+M.oy-8,w,19);g.fillStyle='#ffe7a0';g.textAlign='left';g.fillText(label,X+15,Y+M.oy+6);});
   CVIL.hot.push({r:[X,Y+M.oy-10,X+M.W,Y+M.H],t:`${Ts('医馆','Hospital')}${lv?' Lv'+lv:` · ${Ts('未建','not built')}`}\n${Ts('伤兵','Wounded')} ${woundedAt(id)} · ${Ts('床位','Beds')} ${hospCap(id)}\n${Ts('每季康复率','Recovery per season')} ${Math.round(HEALR[lv]*100)}%${woundedAt(id)>hospCap(id)?`\n${Ts('超出床位者在外候诊，按无医馆疗效','Overflow waits outside at the no-hospital rate')}`:''}`});
-  const PR=(p,x,y,fr)=>{if(typeof vpPatient!=='function')return;if(cut){g.save();g.translate(x,y);g.scale(.72,.72);vpPatient(g,p.type,0,0,fr);g.restore();}else vpPatient(g,p.type,x,y,fr);};   // t255: one people standard (village-people.js)
+  const PR=(p,x,y,fr)=>{if(typeof vpPatient!=='function')return;if(cut){g.save();g.translate(x-4,y+2);g.rotate(Math.PI/2);g.scale(.65,.65);vpPatient(g,p.type,0,0,Math.min(fr,3));g.restore();}else vpPatient(g,p.type,x,y,fr);};   // t255: one people standard (village-people.js)
   // physician + helper move between the occupied beds; the apprentice tends the stove
   const inbed=W.pts.filter(p=>!p.arr),occ=inbed.filter(p=>p.slot>=0).map(p=>({p,q:vlPos(id,p,lv)}));const tend=new Set();
   if(lv){{const dw=(x,y,act,dir,ph)=>!cut&&typeof vpWorker==='function'&&vpWorker(g,x,y,act,dir,Math.floor(t*5+ph));
@@ -76,7 +76,7 @@ function vlDraw(add,s,t,dt){vlLoad();const cut=typeof songBuildingReady==='funct
   // patients: breathing in bed, stirring when tended, sitting up when nearly healed; hover names
   for(const p of inbed){const q=vlPos(id,p,lv),prog=clamp((CG.turn-p.since+.35)*vlRate(id,p),0,1),ph=vlHash(p.fid)%97/10,near=tend.has(p.fid);
     const fr=prog>.85?4:near?(Math.floor(t*1.2)%2?3:2):(Math.floor(t*.8+ph)%2);
-    add(q.y+1,()=>{if(q.out){g.fillStyle='rgba(150,120,70,.9)';g.fillRect(q.x-20,q.y-6,40,12);}PR(p,q.x,q.y,fr);
+    add(q.y+1,()=>{if(q.out){g.fillStyle='rgba(150,120,70,.9)';if(cut)g.fillRect(q.x-8,q.y-18,16,36);else g.fillRect(q.x-20,q.y-6,40,12);}PR(p,q.x,q.y,fr);
       g.fillStyle='rgba(20,14,8,.65)';g.fillRect(q.x-12,q.y-22,24,4);g.fillStyle=prog>.85?'#8fd060':'#d0b040';g.fillRect(q.x-12,q.y-22,24*prog,4);});
     const nm=vlName(p.fid),tg=vlTag(p);CVIL.hot.unshift({r:[q.x-22,q.y-26,q.x+22,q.y+10],t:`${Ts(nm[0],nm[1])}\n${Ts(...tg)}\n${Ts('入院','Admitted')} ${dateTxt(p.since)} · ${Ts('伤愈','Healing')} ${Math.round(prog*100)}%${q.out?`\n${Ts('床位已满，在外候诊','Ward full: waiting outside')}`:''}`});}
   if(W.pts.filter(p=>p.slot<0).length>12)add(VL.Y+M.H+60,()=>txt(`+${W.pts.filter(p=>p.slot<0).length-12} ${Tz('候诊','waiting')}`,VL.X+M.W/2,VL.Y+M.H+64,12,'#7a1a08','center','bold '));

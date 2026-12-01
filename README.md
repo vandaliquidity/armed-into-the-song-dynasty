@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v0.98 — Living Village
+
+The actual legacy paddy-field drawing pass has been removed from the campaign map; productive grain nodes remain. Supply posts, fortified supply camps and trade waystations use distinct rendered Song buildings. Warehouse porters bend and keep their hands on goods while lifting and placing them, with no airborne cargo arc. Other delivery porters use timed pickup and set-down phases. Wounded lie head-to-pillow along the hospital beds. Cattle, sheep, unmounted horses and chickens now share textured 2.5D artwork with standing and opposing walking poses, correctly grounded feet and species-appropriate scale. The same cattle/sheep art is used in campaign herds, town arrivals and the ranch.
+
+A reserved square fronts the active warehouse, connected to the existing street. Deliveries stop there, the text-only edict procession assembles there and festivals use its timber stage. The square gains stone paving and a roofed stage as the town prospers. Its footprint stays clear of homes and workshops, and the stage participates in collision routing. The Stores camera includes both the warehouse and square.
+
+Arriving livestock wait in the square while an actual village resident comes to collect them, then follow navigable paths to a built ranch. Without a ranch they remain in the holding area. Arrival completion waits for herding, counts goods and animals once, and releases the resident back to village life. Owned local cattle/sheep are also visible in the built ranch; arriving horses are withheld from the normal ranch display until handed over. The choreography changes no campaign stocks, casualties or turns.
+
+Checks: `town-square.cjs`, `warehouse.cjs`, `compact-village.cjs`, `edict-text.cjs`, `spoils-scene.cjs`, `garrison-duty.cjs`, `village-work-actions.cjs`, `livestock-art.cjs`. Generated artwork and exact prompts are recorded in [map support artwork](art/map-support-v098.md) and [livestock artwork](art/livestock-v098.md).
+
 ### v0.97 — Bandit Pursuit
 
 Roaming raiders remain selectable over resource nodes; stronghold hit areas cover their stockade and flag. Click a band and choose a banner to intercept, or select banners and right-click a band or camp. Camp cards also offer banner Attack orders. Orders use real tile paths and monthly movement, track visible moving targets, survive saves and can be cancelled or replaced. Targets lost to fog, defeated or returned home end pursuit. Camp assaults resolve only after physical arrival with a supplied attacking banner, using that banner's soldiers. Camps sharing hostile settlement tiles use nearby passable approaches rather than accidentally ordering a city assault. Existing interception, casualties and one-time loot resolution remain authoritative.
