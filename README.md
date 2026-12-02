@@ -2,6 +2,20 @@
 
 A browser strategy game.
 
+### v1.02 — Advance & Reform
+
+Qinghe crossbows now shoot at 300 tactical distance normally and 350 with formation enabled. Targeting, formation volley scheduling, the volley command and siege orders use the same range. Other ranged units retain their existing ranges.
+
+Ordered melee companies now engage enemies along their march, spread around occupied contact positions and resume their march before reforming at their assigned destination. An attack order retains its rally position for regrouping. Formation movement no longer abandons a long march after an arbitrary timeout.
+
+Campaign entry waits for current Song settlement and landscape artwork to load and decode. The old vector/icon substitution paths and obsolete old-art preference are removed. The map cache rebuilds before the loading cover fades. Failed core artwork stays covered with a Retry action.
+
+Right-click an enemy to attack with all selected troops and officers. Left-click an enemy fires only the five selected core officers; ordinary selection and movement remain on their usual buttons. Help, tutorial and target hints reflect the controls.
+
+Empty plains and steppe tiles expose Farms & pastures. A horse run costs 60 silver, 60 timber and five local horses; a sheepfold costs 50 silver, 45 timber and eight sheep from an owned flock near Qinghe or the site. Both require military presence and clear land. Grain cultivation retains its research requirement. Breeding stock is transferred once, output stays at the node for cart collection, and existing natural pastures still use Build work camp.
+
+Checks: `controls-pastures.cjs` clicks desktop combat commands and desktop/phone pasture buttons, checks exact costs, finite breeding animals, duplicate prevention, output storage and saved stock. `xbow-combat.cjs` exercises exact firing boundaries, screened volleys, advancing fire and melee vulnerability. `formation-advance.cjs` covers marching, melee contact, surrounding, regrouping and continuous movement. `campaign-ready.cjs` covers slow and failed artwork, unchanged campaign state and phone retry. Nearby checks passed: `formations.cjs`, `siege-walls.cjs`, `tile-nodes.cjs`, `map-tiers.cjs` and `scene-veil.cjs`.
+
 ### v1.01 — Longcheng Victory
 
 Winning a tactical campaign mission no longer depends on paying an administration fee to register the result. Previously, Longcheng could show Victory but leave its chapter active when fewer than 30 silver remained. Administrative chapter fees still apply. Continue an existing campaign or open Campaign orders to settle an already-recorded victory; the battle, casualties and captured equipment are not replayed.

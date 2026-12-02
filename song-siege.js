@@ -144,7 +144,7 @@ function siegeStep(u,dt){
   const o=u.ord,s=o?.structure;if(o?.type!=='siege')return false;
   if(!s||s.dead){u.ord=o.resume||{type:'hold',x:u.x,y:u.y,f:u.face};return false;}
   const nx=clamp(u.x,s.tx*TS,(s.tx+s.w)*TS),ny=clamp(u.y,s.ty*TS,(s.ty+s.h)*TS),dd=Math.hypot(u.x-nx,u.y-ny);
-  const ranged=u.kind==='troop'&&u.def.range,reach=ranged?u.def.range:(u.def.ram?36:32);
+  const ranged=u.kind==='troop'&&u.def.range,reach=ranged?(u.type==='xbow'?xbowRange(u):u.def.range):(u.def.ram?36:32);
   if(dd>reach){goTo(u,nx+(u.x<nx?-22:22),ny+(u.y<ny?-22:22),u.def.spd||70,dt,6);return true;}
   u.face=Math.atan2(s.y-u.y,s.x-u.x);moveUnit(u,0,0,dt);u.siegeCd=(u.siegeCd||0)-dt;
   if(u.siegeCd<=0){

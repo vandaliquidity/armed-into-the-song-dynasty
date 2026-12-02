@@ -1,0 +1,20 @@
+const {chromium}=require('playwright'),{startServer,browserOptions}=require('./server.cjs');
+(async()=>{const {server,url}=await startServer();let browser;try{
+ browser=await chromium.launch(browserOptions());const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],checks=[];
+ page.on('pageerror',e=>errors.push(e.message));await page.goto(process.argv[2]||url,{waitUntil:'load'});
+ await page.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');__sw.cstart();CG.evQ=[];});
+ await page.waitForFunction(()=>SONG_ART.sheets.architecture?.ready&&SONG_ART.sheets.landscape?.ready,null,{timeout:90000});
+ await page.route('**/assets/song/architecture-v2.png*',async r=>{await new Promise(resolve=>setTimeout(resolve,1800));await r.continue();});
+ const start=await page.evaluate(()=>{delete SONG_ART.sheets.architecture;for(const k of SONG_SHEETS.architecture.names)SONG_ART.cells.delete(k);SONG_ART.maps.clear();MT.C={};localStorage.setItem('sw_mt','0');showCamp();return {covered:VEIL.on&&getComputedStyle(VEIL.el).opacity==='1',oldIcon:mtCell('v0',1)!==null,ledger:JSON.stringify([CG.T,CG.U,CAMP.res,CG.turn,CG.month])};});
+ if(!start.covered||start.oldIcon)throw Error('Campaign exposes old settlement graphics before current art is ready');checks.push('Slow Song artwork loads behind the campaign veil; old settlement sprites are not substituted.');
+ await page.waitForFunction(()=>!VEIL.on&&VEIL.el.style.display==='none',null,{timeout:90000});
+ const after=await page.evaluate(()=>({ready:campaignArtReady(),ledger:JSON.stringify([CG.T,CG.U,CAMP.res,CG.turn,CG.month]),current:!!mtCell('v0',1)&&mtFlag(),capped:VEIL.log.at(-1).capped}));
+ if(!after.ready||!after.current||after.capped||after.ledger!==start.ledger)throw Error('Campaign revealed too early or loading changed its state');checks.push('The map reveals current artwork only after loading and decoding, preserving campaign state and ignoring the obsolete old-art preference.');
+ await page.screenshot({path:'test-results/campaign-ready-desktop.png'});
+ await page.unroute('**/assets/song/architecture-v2.png*');await page.route('**/assets/song/architecture-v2.png*',r=>r.abort());
+ await page.evaluate(()=>{delete SONG_ART.sheets.architecture;for(const k of SONG_SHEETS.architecture.names)SONG_ART.cells.delete(k);SONG_ART.maps.clear();MT.C={};showCamp();});
+ await page.locator('#sceneVeilRetry').waitFor();if(!await page.evaluate(()=>VEIL.on))throw Error('Failed artwork exposed a classic fallback');
+ await page.unroute('**/assets/song/architecture-v2.png*');await page.setViewportSize({width:390,height:844});await page.locator('#sceneVeilRetry').click();
+ await page.waitForFunction(()=>!VEIL.on&&campaignArtReady(),null,{timeout:90000});checks.push('Failed campaign artwork offers Retry; the actual phone button reloads the current art successfully.');
+ if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({checks,errors},null,2));
+ }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

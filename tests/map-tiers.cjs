@@ -25,7 +25,7 @@ const checks=await page.evaluate(async()=>{const checks=[],ok=(v,s)=>{if(!v)thro
  B.list[0].men=0;rsDrawFort(g,200,200,1.2,B.list[0]);B.list[0].men=90;
  return checks;});
 const p2=await open('?mt=0');const off=await p2.evaluate(()=>{const c=document.createElement('canvas').getContext('2d');for(const id in CT)drawTerr(c,id);return {img:!!__mt.MT.img,flag:__mt.mtFlag()};});
-if(off.img||off.flag)throw Error('?mt=0 should keep the old glyphs');checks.push('?mt=0 restores the old vector glyphs');
+if(!off.img||!off.flag)throw Error('Legacy graphics preference restored old glyphs');checks.push('The obsolete mt=0 preference cannot restore old vector glyphs');
 await page.screenshot({path:'test-results/map-tiers.png'});
 if(errors.length)throw Error(errors.join('\n'));console.log(JSON.stringify({checks,errors},null,2));}
 finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exit(1);});

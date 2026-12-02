@@ -8,13 +8,13 @@
      rammed-earth fort full of tents, the ordo with the khan's gilt tent (xv, xt, xf, xc); Qiang black-tent camps (qc), tug
      standards (tq) and horse herds (hh) are drawn by frontier-raids.js
    The flag, selection ring, garrison label, supply ring, influence ring and name plate are drawn exactly as before.
-   ?mt=0 (or localStorage sw_mt=0) restores the old glyphs. Icons are cut into canvases pre-scaled to the zoom bucket. */
+   Current icons are always used; legacy old-art preferences no longer restore vector glyphs. Icons are cached per zoom bucket. */
 'use strict';
 const MT_META={"P":0.5,"k":{"v0":[247,205,97.0,140.0],"v1":[256,229,106.0,140.0],"v2":[280,230,130.0,140.0],"v3":[281,229,131.0,140.0],"t0":[300,229,150.0,140.0],"t1":[300,230,150.0,140.0],"c0":[300,230,150.0,140.0],"c1":[300,230,150.0,140.0],"f0":[272,230,122.0,140.0],"p0":[300,230,150.0,140.0],"k0":[229,193,79.0,140.0],"b0":[270,230,120.0,140.0],"xv":[243,193,93.0,140.0],"xt":[288,229,138.0,140.0],"xc":[300,230,150.0,140.0],"xf":[250,229,100.0,140.0],"qc":[253,187,103.0,140.0],"tq":[163,230,13.0,140.0],"hh":[83,61,46.0,32.0]},"t":{"hi":{"s":1.0,"r":{"v0":[0,0,247,205],"v1":[249,0,256,229],"v2":[507,0,280,230],"v3":[0,232,281,229],"t0":[283,232,300,229],"t1":[585,232,300,230],"c0":[0,464,300,230],"c1":[302,464,300,230],"f0":[604,464,272,230],"p0":[0,696,300,230],"k0":[302,696,229,193],"b0":[533,696,270,230],"xv":[0,928,243,193],"xt":[245,928,288,229],"xc":[535,928,300,230],"xf":[0,1160,250,229],"qc":[252,1160,253,187],"tq":[507,1160,163,230],"hh":[672,1160,83,61]},"w":1024,"h":1390},"md":{"s":0.5,"r":{"v0":[0,0,124,102],"v1":[126,0,128,114],"v2":[256,0,140,115],"v3":[0,117,140,114],"t0":[142,117,150,114],"t1":[294,117,150,115],"c0":[0,234,150,115],"c1":[152,234,150,115],"f0":[304,234,136,115],"p0":[0,351,150,115],"k0":[152,351,114,96],"b0":[268,351,135,115],"xv":[0,468,122,96],"xt":[124,468,144,114],"xc":[270,468,150,115],"xf":[0,585,125,114],"qc":[127,585,126,94],"tq":[255,585,82,115],"hh":[339,585,42,30]},"w":512,"h":700},"lo":{"s":0.3,"r":{"v0":[0,0,74,62],"v1":[76,0,77,69],"v2":[155,0,84,69],"v3":[241,0,84,69],"t0":[327,0,90,69],"t1":[419,0,90,69],"c0":[0,71,90,69],"c1":[92,71,90,69],"f0":[184,71,82,69],"p0":[268,71,90,69],"k0":[360,71,69,58],"b0":[431,71,81,69],"xv":[0,142,73,58],"xt":[75,142,86,69],"xc":[163,142,90,69],"xf":[255,142,75,69],"qc":[332,142,76,56],"tq":[410,142,49,69],"hh":[461,142,25,18]},"w":512,"h":211}},"v":{"hi":"0187bdc3","md":"1ea33b7f","lo":"82621a5a"}};
 const MT={img:null,tier:null,C:{},F:.17};
-function mtFlag(){try{const q=new URLSearchParams(location.search).get('mt');if(q!==null)return q!=='0';return localStorage.getItem('sw_mt')!=='0';}catch(e){return true;}}
-function mtLoad(){if(!mtFlag())return;const t=(typeof GFX!=='undefined'&&GFX.hi)?'hi':((typeof GFX!=='undefined'&&GFX.tier)||'md');if(MT.tier===t)return;MT.tier=t;MT.img=null;MT.C={};
-  const im=new Image();im.decoding='async';im.onload=()=>{if(MT.tier===t){MT.img=im;MT.C={};}};im.src=`${typeof ART_BASE!=='undefined'?ART_BASE:'assets/'}${t}/mapicons.webp?v=${MT_META.v[t]}`;}
+function mtFlag(){return true;}
+function mtLoad(){if(!mtFlag())return;const t=(typeof GFX!=='undefined'&&GFX.hi)?'hi':((typeof GFX!=='undefined'&&GFX.tier)||'md');if(MT.tier===t)return;MT.tier=t;MT.img=null;MT.failed=false;MT.C={};
+  const im=new Image();im.decoding='async';im.onload=()=>{if(MT.tier===t){MT.img=im;MT.C={};if(typeof songInvalidate==='function')songInvalidate();}};im.onerror=()=>{if(MT.tier===t)MT.failed=true;};im.src=`${typeof ART_BASE!=='undefined'?ART_BASE:'assets/'}${t}/mapicons.webp?v=${MT_META.v[t]}`;}
 function mtCapital(t){return /府|京/.test(t.zh||'');}
 function mtKey(id){const t=CT[id],s=CG.T[id],xia=s.own==='xia',tier=tierOf(s.prosp||0);
   switch(t.kind){
@@ -33,7 +33,7 @@ function mtCell(k,dev){const m=MT_META.k[k],e=MT_META.t[MT.tier];if(!m||!e||!MT.
 function mtDraw(g,k,alpha){const m=MT_META.k[k];if(!m||!MT.img)return false;const T=g.getTransform(),dev=Math.hypot(T.a,T.b);const c=mtCell(k,dev);if(!c)return false;
   const u=MT.F/MT_META.P,w=m[0]*u,h=m[1]*u;if(alpha!=null)g.globalAlpha=alpha;g.drawImage(c,-m[2]*u,-m[3]*u+6,w,h);if(alpha!=null)g.globalAlpha=1;return true;}
 function mtReady(){if(!mtFlag())return false;mtLoad();return !!MT.img;}
-{const old=drawTerr;drawTerr=function(g,id){if(!mtReady()||!CG||!CG.T[id])return old.apply(this,arguments);
+{const old=drawTerr;drawTerr=function(g,id){if(!CG||!CG.T[id]||!mtReady())return;
   const t=CT[id],s=CG.T[id],p=tPos(id),q=c2s(p.x,p.y),sc=iconScale();if(q.x<-110||q.x>VW+110||q.y<-110||q.y>VH+110)return;
   const seen=s.own!=='xia'||SEEN.has(id),col=MAP_INK[s.own]||MAP_INK.free,sel=CSEL?.t===id,hov=CHOV?.t===id,city=t.kind==='city';
   g.save();g.translate(q.x,q.y);g.scale(sc,sc);
@@ -60,7 +60,7 @@ function mtReady(){if(!mtFlag())return false;mtLoad();return !!MT.img;}
     g.restore();}
 };}
 // bandit strongholds (realm-strategy.js): the rendered 山寨 replaces the canvas palisade; a cleared one is drawn faded
-if(typeof rsDrawFort==='function'){const old=rsDrawFort;rsDrawFort=function(g,x,y,sc,b){if(!mtReady())return old.apply(this,arguments);const d=bdDef(b.id),on=bdActive(b);
+if(typeof rsDrawFort==='function'){const old=rsDrawFort;rsDrawFort=function(g,x,y,sc,b){if(!mtReady())return;const d=bdDef(b.id),on=bdActive(b);
   g.save();g.translate(x,y);g.scale(sc*.82,sc*.82);if(!on)g.filter='grayscale(.8)';mtDraw(g,'b0',on?1:.5);g.filter='none';g.restore();
   g.save();g.font='bold 11px "Noto Serif SC",serif';g.textAlign='center';g.fillStyle=on?'#fff0d0':'#d8d0c0';g.strokeStyle='rgba(20,10,4,.9)';g.lineWidth=3;const lab=`${Tz(d.zh,d.en)}${on?' · '+b.men:' · '+Tz('已平','cleared')}`;
   g.strokeText(lab,x,y+26*sc);g.fillText(lab,x,y+26*sc);g.restore();};}

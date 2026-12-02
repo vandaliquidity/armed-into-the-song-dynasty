@@ -40,7 +40,48 @@ slotOffsets=function(g,n){return fmOffsets(B&&B.form&&B.form[g]?fmShape(g):'loos
     const t=B.t||0;for(let i=0;i<n;i++){const s=sl[i];s.x+=Math.sin(t*.7+i*2.3)*.6;s.y+=Math.cos(t*.6+i*1.7)*.6;}}};}
 // Keep men in their slots while fighting: hold-formation soldiers do not
 // drift far from the line; per-unit move orders hand back to the block.
-{const old=troopOrder;troopOrder=function(u,dt){const fm=u.ord&&u.ord.fm;if(fm&&u.ord.type==='move'){u.ord.ft=(u.ord.ft||0)+dt;const d=Math.hypot(u.ord.x-u.x,u.ord.y-u.y);if((u.ord.ft>5&&d<60)||u.ord.ft>14){u.ord=null;return false;}}const r=old.apply(this,arguments);if(fm&&u.kind==='troop'&&u.ord&&u.ord.type==='hold'){u.ord=null;return false;}return r;};}
+function fmResetMotion(u){u.fmPath=null;u.fmLast=null;u.fmStall=0;u.fmEnemy=null;u.fmSeek=0;u.fmContact=null;u.fmYieldAt=0;}
+function fmEngage(u,dt){
+  const order=u.ord;if(!order?.fm||!['move','hold'].includes(order.type)||u.def.range||u.kind!=='troop')return false;
+  const rally=u.fmRally||{x:order.x,y:order.y,f:order.f};u.fmRally=rally;
+  u.fmSeek=(u.fmSeek||0)-dt;let target=u.fmEnemy;
+  if(!alive(target)||target.rout||u.fmContact&&Math.hypot(target.x-u.fmContact.x,target.y-u.fmContact.y)>240)target=null;
+  if(u.fmSeek<=0){u.fmSeek=.3;let score=Infinity;query(u.x,u.y,160,e=>{if(e.team!==1||e.dead||e.rout)return;const load=B.units.filter(a=>a.team===0&&!a.dead&&a.fmEnemy===e).length,value=Math.hypot(e.x-u.x,e.y-u.y)+load*18;if(value<score){score=value;target=e;}});}
+  if(target&&target!==u.fmEnemy)u.fmContact={x:u.x,y:u.y};u.fmEnemy=target;if(!target){u.fmPhase='reform';return false;}
+  u.fmPhase='engage';u.tgt=target;u.braced=false;const speed=u.def.spd*(B.buff.cry>0?1.3:1);
+  if(inReach(u,target)){u.face=angTo(u,target);moveUnit(u,0,0,dt);if(u.cd<=0){meleeHit(u,target);u.cd=u.def.cd*rnd(.9,1.1);}return true;}
+  if(u.def.charge){cavCharge(u,target,dt,speed);return true;}
+  const peers=B.units.filter(a=>a.team===0&&!a.dead&&a.fmEnemy===target).sort((a,b)=>a.id-b.id),i=peers.indexOf(u),radius=target.r+u.r+8,slots=Math.max(6,Math.floor(TAU*radius/22)),angle=Math.atan2(rally.y-target.y,rally.x-target.x)+(i%2?1:-1)*Math.ceil(i/2)*TAU/slots;
+  const r=radius+Math.floor(i/slots)*20;goTo(u,target.x+Math.cos(angle)*r,target.y+Math.sin(angle)*r,speed,dt,4);return true;
+}
+// Find a short walking route around comrades already standing in their ranks.
+function fmReformPath(u,goal){
+ const step=8,pad=96,x0=Math.min(u.x,goal.x)-pad,y0=Math.min(u.y,goal.y)-pad,W=Math.ceil((Math.abs(u.x-goal.x)+pad*2)/step)+1,H=Math.ceil((Math.abs(u.y-goal.y)+pad*2)/step)+1;
+ const fixed=B.units.filter(a=>a!==u&&a.team===0&&!a.dead&&!a.inVeh&&!a.cart&&(!a.ord||a.ord.type==='hold')&&Math.hypot(a.x-goal.x,a.y-goal.y)<240),pos=i=>i===end?{x:goal.x,y:goal.y}:({x:x0+i%W*step,y:y0+Math.floor(i/W)*step}),cell=(x,y)=>Math.round((y-y0)/step)*W+Math.round((x-x0)/step),free=i=>{if(i<0||i>=W*H)return false;const p=pos(i);return !blockedPx(p.x,p.y,u.r,0)&&!fixed.some(a=>Math.hypot(p.x-a.x,p.y-a.y)<u.r+a.r);};
+ const start=cell(u.x,u.y),end=cell(goal.x,goal.y),open=[start],seen=new Set(),cost=new Map([[start,0]]),prev=new Map();
+ if(!free(end))return null;let searched=0;while(open.length&&searched++<800){let best=0,score=Infinity;for(let j=0;j<open.length;j++){const p=pos(open[j]),v=cost.get(open[j])+Math.hypot(p.x-goal.x,p.y-goal.y);if(v<score){score=v;best=j;}}
+  const at=open.splice(best,1)[0];if(at===end){const path=[];for(let i=at;i!==start;i=prev.get(i))path.unshift(pos(i));path.push({x:goal.x,y:goal.y});return path;}seen.add(at);
+  for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const x=at%W+dx,y=Math.floor(at/W)+dy,to=y*W+x;if(x<0||x>=W||y<0||y>=H||seen.has(to)||!free(to)||dx&&dy&&(!free(at+dx)||!free(at+dy*W)))continue;const n=cost.get(at)+step*Math.hypot(dx,dy);if(n>=(cost.get(to)??Infinity))continue;cost.set(to,n);prev.set(to,at);if(!open.includes(to))open.push(to);}
+ }return null;
+}
+function fmReformStep(u,dt){
+ const o=u.ord;if(!o?.fm||o.type!=='move')return false;const distance=Math.hypot(o.x-u.x,o.y-u.y);if(distance>140){u.fmStall=0;u.fmLast={x:u.x,y:u.y};return false;}
+ const moved=u.fmLast?Math.hypot(u.x-u.fmLast.x,u.y-u.fmLast.y):99;u.fmLast={x:u.x,y:u.y};u.fmStall=moved<dt*4?(u.fmStall||0)+dt:0;
+ if(u.fmPath&&u.fmStall>.8){u.fmPath=null;u.fmStall=.7;}
+ if(!u.fmPath&&u.fmStall>.6){u.fmPath=fmReformPath(u,o);u.fmStall=0;
+  if(!u.fmPath&&B.t>(u.fmYieldAt||0)&&!B.units.some(a=>a.team===1&&!a.dead&&!a.rout&&Math.hypot(a.x-o.x,a.y-o.y)<160)){u.fmYieldAt=B.t+3;
+   for(const a of B.units)if(a!==u&&a.team===0&&a.kind==='troop'&&!a.dead&&(!a.ord||a.ord.type==='hold')&&Math.hypot(a.x-o.x,a.y-o.y)<70){const d=Math.hypot(a.x-o.x,a.y-o.y)||1,x=a.x+(a.x-o.x)/d*24,y=a.y+(a.y-o.y)/d*24;if(!blockedPx(x,y,a.r,0))a.ord={type:'fmYield',x,y,until:B.t+3,resume:a.ord};}
+  }
+ }
+ if(!u.fmPath?.length)return false;while(u.fmPath.length&&Math.hypot(u.x-u.fmPath[0].x,u.y-u.fmPath[0].y)<6)u.fmPath.shift();
+ if(!u.fmPath.length){u.fmPath=null;return false;}const p=u.fmPath[0];goTo(u,p.x,p.y,u.def.spd,dt,3);return true;
+}
+{const old=troopOrder;troopOrder=function(u,dt){
+  if(u.ord?.type==='fmYield'){const o=u.ord;if(B.t<o.until){u.braced=false;goTo(u,o.x,o.y,u.def.spd,dt,4);return true;}u.ord=o.resume;}
+  if(u.fmReturn&&u.ord?.type==='attack'&&(!alive(u.ord.tgt)||u.ord.tgt.rout)){u.ord={type:'move',...u.fmReturn,fm:1};u.fmRally={...u.fmReturn};u.fmReturn=null;}
+  const fm=u.ord?.fm,whole=u.ord?.fmWhole;if(fmEngage(u,dt)){u.fmPath=null;return true;}if(fmReformStep(u,dt))return true;
+  const r=old.apply(this,arguments);if(fm&&u.kind==='troop'&&u.ord?.type==='hold'){u.ord=whole===false?{type:'hold',...u.fmRally}:null;u.fmEnemy=null;u.fmPhase='formed';}return r;
+};}
 {const old=updTroop;updTroop=function(u,dt){
   if(u.ord&&u.ord.fm&&u.ord.type==='tacticalAdvance'&&Math.hypot(u.ord.x-u.x,u.ord.y-u.y)<10)u.ord=null;
   old.apply(this,arguments);
@@ -63,13 +104,19 @@ function fmFree(x,y,used){const ok=(px,py)=>!blockedPx(px,py,9,0)&&!(used&&used.
 {const old=cmdMove;cmdMove=function(units,x,y,quiet){if(!units||!units.length)return;const troops=units.filter(u=>u.kind==='troop'&&u.team===0&&TROOP_ORDER.includes(u.type));if(!troops.length)return old.apply(this,arguments);
   const others=units.filter(u=>!troops.includes(u));const cx=troops.reduce((n,u)=>n+u.x,0)/troops.length,cy=troops.reduce((n,u)=>n+u.y,0)/troops.length,f=Math.hypot(x-cx,y-cy)>20?Math.atan2(y-cy,x-cx):(troops[0].face??-Math.PI/2);
   const by={};for(const u of troops)(by[u.type]||(by[u.type]=[])).push(u);const rows=[['militia','spear','shield'],['fire','xbow','archer'],['gun']],cf=Math.cos(f),sf=Math.sin(f);let back=0;
-  const place=(g,lat,bk)=>{const us=by[g].sort((a,b)=>a.id-b.id),ax=x-cf*bk-sf*lat,ay=y-sf*bk+cf*lat,whole=us.length===groupUnits(g).length,pts=fmBlock(g,us.length,ax,ay,f);
+  const place=(g,lat,bk)=>{const us=by[g].sort((a,b)=>(a._fs??a.id)-(b._fs??b.id)),ax=x-cf*bk-sf*lat,ay=y-sf*bk+cf*lat,whole=us.length===groupUnits(g).length,pts=fmBlock(g,us.length,ax,ay,f);
     if(whole){B.form[g]=true;B.orders[g]={type:'hold',x:ax,y:ay,f};}
-    us.forEach((u,i)=>{const p=fmFree(pts[i].x,pts[i].y);u.ord={type:'move',x:p.x,y:p.y,f,rankOrder:true,fm:whole?1:0};u.tgt=null;});};
+    us.forEach((u,i)=>{fmResetMotion(u);if(whole){u._fs=i;u.gi=i;}const p=fmFree(pts[i].x,pts[i].y);u.ord={type:'move',x:p.x,y:p.y,f,rankOrder:true,fm:1,fmWhole:whole};u.fmRally={x:p.x,y:p.y,f};u.fmReturn=null;u.fmEnemy=null;u.fmPhase='march';u.tgt=null;});};
   for(const row of rows){const gs=row.filter(g=>by[g]);if(!gs.length)continue;const ws=gs.map(g=>fmWidth(g,by[g].length)+12);let off=-ws.reduce((a,b)=>a+b,0)/2;gs.forEach((g,i)=>{place(g,off+ws[i]/2,back);off+=ws[i];});back+=Math.max(...gs.map(g=>fmDepth(g,by[g].length)))+10;}
   if(by.cav){const w=Math.max(120,...['militia','spear','shield'].filter(g=>by[g]).map(g=>fmWidth(g,by[g].length)));place('cav',w*.5+fmWidth('cav',by.cav.length)*.5+30,0);}
   if(others.length)old.call(this,others,x-cf*(back+30),y-sf*(back+30),true);
   if(!quiet){B.clickFx.push({x,y,t:0,c:'#7dff9a'});sfx('order');}if(B.tut&&!B.tut.done)B.tut.moved=1;B.stats.cmds=(B.stats.cmds||0)+1;};}
+{const old=cmdAttack;cmdAttack=function(units,...args){const rally=new Map(units.map(u=>[u,u.fmRally||{x:u.x,y:u.y,f:u.face}])),r=old(units,...args);for(const u of units)if(u.kind==='troop'&&u.ord?.type==='attack'){fmResetMotion(u);u.fmReturn={...rally.get(u)};}return r;};}
+{const old=issueOrder;issueOrder=function(type,...args){const groups=args[3]||[...B.sel],r=old(type,...args);if(type==='charge'||type==='line'){
+  for(const g of groups)if(B.orders[g])B.orders[g].type='hold';computeSlots();
+  for(const g of groups)for(const u of groupUnits(g)){const s=B.slots[g]?.[u.gi];if(!s)continue;fmResetMotion(u);u.fmRally={x:s.x,y:s.y,f:s.f};u.fmReturn=null;u.fmEnemy=null;u.fmPhase='march';u.ord={type:'move',...u.fmRally,fm:1,fmWhole:true};}
+ }return r;};}
+{const old=cmdHalt;cmdHalt=function(units){for(const u of units){fmResetMotion(u);u.fmReturn=null;}return old(units);};}
 // Skirmishes start with every company in formation.
 {const old=beginSkirm;beginSkirm=function(){const r=old.apply(this,arguments);if(B&&B.form){B.fm=B.fm||{};for(const g of TROOP_ORDER)if(groupUnits(g).length)B.form[g]=true;}return r;};}
 // ------------------------------------------------------------ deployment

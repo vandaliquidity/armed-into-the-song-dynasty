@@ -6,7 +6,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
   const ok=(v,m)=>{if(!v)throw Error(m);log.push(m);};
   const ctx=await b.newContext({viewport:{width:1440,height:900}});
   const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.stack||String(e)));
-  await p.goto(url,{waitUntil:'networkidle'});
+  await p.goto(process.argv[2]||url,{waitUntil:'networkidle'});
   await p.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady,null,{timeout:90000});
   await p.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;setLang('en');
     window.fx=()=>{B=null;showCamp();__sw.cstart();CG.supplyAuto=false;const q={type:'atk',terr:'majia',army:journeyLeader().id};CG.queue=[q];CG.phase=3;saveGame();beginSkirm(q);setSel([]);};
@@ -20,8 +20,24 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
       dmg:UNITS.xbow.dmg,cd:UNITS.xbow.cd,pierce:UNITS.xbow.pierce,
       longer:inf.every(k=>UNITS.xbow.range>UNITS[k].range+40)};
   });
-  ok(stats.x>=380&&stats.longer,'Qinghe crossbows have clearly the longest range among infantry: '+JSON.stringify(stats));
+  ok(stats.x===300&&stats.longer,'Qinghe crossbows have clearly the longest range among infantry: '+JSON.stringify(stats));
   ok(stats.pierce>=.75&&stats.dmg>=20,'divine-arm bolts hit hard and pierce armour: dmg '+stats.dmg+' pierce '+stats.pierce);
+
+  const limits=await p.evaluate(()=>{
+    const results=[];
+    for(const [formation,distance,expected] of [[false,300,true],[false,301,false],[true,350,true],[true,351,false]]){
+      fx();wipeTroops();go();B.paused=true;
+      const base=B.frontier.extraction,u=mkUnit('xbow',0,base.x,base.y),e=mkUnit('xfoot',1,base.x,base.y-distance);
+      e.x=u.x;e.y=u.y-distance;u.ord={type:'hold',x:u.x,y:u.y};u.cd=0;u.retgt=0;B.form.xbow=formation;B.volleyFire=true;B.volleyWave=null;rebuildHash();
+      let shots=0;const old=rangedAttack;rangedAttack=function(src){if(src===u)shots++;return old.apply(this,arguments);};
+      try{updTroop(u,.01);}finally{rangedAttack=old;}
+      results.push({formation,distance,range:xbowRange(u),fired:shots>0,expected});
+    }
+    return results;
+  });
+  ok(limits.every(r=>r.range===(r.formation?350:300)&&r.fired===r.expected),'Crossbows fire at 300 normally and 350 in formation, but not one unit beyond: '+JSON.stringify(limits));
+  const ordered=await p.evaluate(()=>{fx();wipeTroops();go();const base=B.frontier.extraction,u=mkUnit('xbow',0,base.x,base.y),e=mkUnit('xfoot',1,base.x,base.y-325,{hp:10000,maxhp:10000});e.x=u.x;e.y=u.y-325;B.form.xbow=true;B.win=()=>false;B.lose=()=>null;u.cd=0;cmdAttack([u],e,'melee');let shots=0;const old=rangedAttack;rangedAttack=function(src){if(src===u)shots++;return old.apply(this,arguments);};try{for(let i=0;i<30&&!B.over;i++)updateBattle(.05);}finally{rangedAttack=old;}return shots;});
+  ok(ordered>0,'A directly ordered crossbow target activates formation volleys instead of leaving the company waiting.');
 
   const hold=await p.evaluate(()=>{
     fx();wipeTroops();

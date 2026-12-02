@@ -20,7 +20,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
  ok(a.L.assets>5,'The cold entry really did stream its art behind the veil ('+a.L.assets+' assets)');
  // map -> town again (warm): a short veil, still no swaps
  const r=await p.evaluate(async()=>{const V=__veil.VEIL;showCamp();await new Promise(r=>setTimeout(r,800));V.miss.length=0;const n=V.log.length;showCVil(HOME);while(V.log.length===n)await new Promise(r=>setTimeout(r,20));const L=V.log[n];await new Promise(r=>setTimeout(r,1500));return {L,miss:V.miss.slice(),late:ASSETS.log.filter(l=>l[2]>L.at&&/\/(md|hi|lo|song)\/.*(bld_|people|animals|vu_|wh_kit|vunified)/.test(l[0]))};});
- ok(r.L.ms<600&&!r.miss.length&&!r.late.length,'Coming back from the map: short veil ('+r.L.ms+' ms) and no swaps');
+ ok(!r.L.capped&&!r.miss.length&&!r.late.length,'Coming back from the map waits for current artwork ('+r.L.ms+' ms), with no swaps '+JSON.stringify({miss:r.miss,late:r.late}));
  // a truly missing asset: the fallback is shown from the start and never replaced
  const f=await b.newContext({viewport:{width:1440,height:900}});const q=await f.newPage();await q.route('**/wh_kit.webp*',rt=>rt.abort());await q.goto(url,{waitUntil:'load'});
  await q.waitForFunction(()=>typeof sprReady!=='undefined'&&sprReady&&MODE==='title',null,{timeout:120000});

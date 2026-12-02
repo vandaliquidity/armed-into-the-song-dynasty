@@ -170,19 +170,37 @@ function tnCard(n){const K=TN_K[n.k],w=rsEl('div','sw-card');w.dataset.tn=n.id;c
   if(n.lv){const d=btn('放弃','Abandon',()=>{tnAbandon(n.id);campUI();});d.id='tnAbandon';d.style.cssText='display:block;text-align:left';row.appendChild(d);}
   w.appendChild(row);return w;}
 {const old=selPanel;selPanel=function(){if(CSEL&&CSEL.tn&&CG&&CG.tn){const n=tnNode(CSEL.tn);if(n){const w=rsEl('div');w.appendChild(tnCard(n));return w;}}return old.apply(this,arguments);};}
-function tnCanCultivate(t){if(!(typeof techOn==='function'&&techOn('kuntian')))return ['需先研究垦田','needs Field Cultivation research'];
-  if(!TL.ready||t==null)return ['无此地','no such tile'];const ty=TL.ter[t];if(ty!==TPL&&ty!==TST)return ['只可在平原或草原开垦','only plains or steppe can be cultivated'];
-  if(TL.tt.has(t))return ['此处已有城邑','a settlement stands here'];const S=tnState();if(S&&S.nodes.some(n=>n.t===t||tlDt(n.t,t)<3))return ['附近已有资源点','a resource node is too close'];
-  if(!tnPresent({t}))return ['附近须有清河的兵力：清河、己方城寨、补给站/营寨或部曲','needs a Qinghe presence nearby: Qinghe, a held fort, a supply post/camp or a band'];return null;}
-function tnCultivate(t){const why=tnCanCultivate(t);if(why)return null;const S=tnState();if(!S)return null;pay(TN.COST[1]);const n={id:'tn'+t,t,k:'grain',lv:1,st:{},src:'cultivated',mo:campaignMonth()};S.nodes.push(n);S.stats.held=(S.stats.held||0)+1;tnBump();cgLog('🌾',Ts('新垦屯田成','A new grain field has been cultivated'));return n;}
+const TN_ESTABLISH={grain:{silver:40,timber:40},horse:{silver:60,timber:60,horse:5},sheep:{silver:50,timber:45}};
+function tnBreedingFlock(t){return (CG.lv?.herds||[]).find(h=>h.kind==='sheep'&&h.own==='qh'&&!h.with&&h.n>=8&&(h.home===HOME||tlDt(h.t,t)<=2));}
+function tnCanEstablish(t,k){
+ if(!TN_ESTABLISH[k])return ['不可营建此产业','cannot establish this industry'];
+ if(k==='grain'&&!(typeof techOn==='function'&&techOn('kuntian')))return ['需先研究垦田','needs Field Cultivation research'];
+ if(!TL.ready||t==null||!CG)return ['无此地','no such tile'];if(CG.phase!==0)return ['先完成本轮军令','finish current orders first'];
+ const ty=TL.ter[t];if(ty!==TPL&&ty!==TST)return ['只可在平原或草原营建','requires plains or steppe'];
+ if(TL.tt.has(t)||(CG.sn?.posts||[]).some(p=>p.t===t&&!p.cut))return ['此处已有城邑或哨站','a settlement or post stands here'];
+ const S=tnState();if(S&&S.nodes.some(n=>tlDt(n.t,t)<3))return ['附近已有资源点','another resource node is too close'];
+ if(!tnPresent({t}))return ['附近须有清河兵力','move a banner within 2 tiles or extend nearby posts'];
+ if(k==='sheep'&&!tnBreedingFlock(t))return ['需自家羊群拨出8头种羊','needs 8 sheep from an owned flock near Qinghe or this tile'];
+ if(!canAfford(TN_ESTABLISH[k]))return ['物资或种马不足','insufficient local supplies or breeding horses'];return null;
+}
+function tnEstablish(t,k){if(tnCanEstablish(t,k))return null;const S=tnState(),flock=k==='sheep'?tnBreedingFlock(t):null;
+ pay(TN_ESTABLISH[k]);if(flock){flock.n-=8;LV.ver++;}
+ const n={id:'tn'+t,t,k,lv:1,st:{},src:k==='grain'?'cultivated':'pasture',mo:campaignMonth(),...(k!=='grain'?{breeding:{[k]:k==='horse'?5:8}}:{})};
+ S.nodes.push(n);S.stats.held=(S.stats.held||0)+1;tnBump();cgLog(k==='grain'?'🌾':'⚑',Tz(TN_K[k].zh+'落成',TN_K[k].en+' established'));saveGame();return n;
+}
+function tnCanCultivate(t){return tnCanEstablish(t,'grain');}
+function tnCultivate(t){return tnEstablish(t,'grain');}
 if(typeof tlTileCard==='function'){const old=tlTileCard;tlTileCard=function(t){const n=CG&&CG.tn&&CG.tn.nodes.find(x=>x.t===t);if(n)return tnCard(n);const w=old.apply(this,arguments);
-  try{if(typeof techOn==='function'&&techOn('kuntian')&&(TL.ter[t]===TPL||TL.ter[t]===TST)&&!TL.tt.has(t)){const why=tnCanCultivate(t),c=TN.COST[1],row=rsEl('div','sw-row');row.style.cssText='display:flex;flex-direction:column;gap:6px;margin-top:6px';
-    const b=btn('开垦屯田','Cultivate a grain field',()=>{if(tnCultivate(t))campUI();});b.id='tnCultivate';b.style.cssText='display:block;text-align:left';
-    b.insertAdjacentHTML('beforeend',`<br><small>${typeof snCostTxt==='function'?snCostTxt(c):''}${why?` · ✕ ${Ts(why[0],why[1])}`:''}</small>`);if(why)b.classList.add('dis');row.appendChild(b);w.appendChild(row);}}catch(e){}return w;};}
+ if((TL.ter[t]===TPL||TL.ter[t]===TST)&&!TL.tt.has(t)){
+  const box=document.createElement('details');box.open=true;box.innerHTML='<summary>'+Tz('农田与牧场','Farms & pastures')+'</summary>';
+  for(const k of ['grain','horse','sheep']){const why=tnCanEstablish(t,k),cost=TN_ESTABLISH[k],b=btn(TN_K[k].zh,TN_K[k].en,()=>{if(tnEstablish(t,k)){CSEL={tn:'tn'+t};campUI();}});b.id=k==='grain'?'tnCultivate':'tnEstablish-'+k;b.dataset.establish=k;
+   b.style.cssText='display:block;text-align:left;margin-top:6px';b.insertAdjacentHTML('beforeend',`<br><small>${snCostTxt(cost)}${k==='sheep'?' · '+Tz('种羊8头','8 breeding sheep'):''}${why?' · '+Tz(...why):''}</small>`);if(why)b.classList.add('dis');box.appendChild(b);
+  }w.appendChild(box);
+ }return w;};}
 // supply posts cannot be raised on a node's own tile
 if(typeof snCanBuild==='function'){const old=snCanBuild;snCanBuild=function(k,t){if(CG&&CG.tn&&CG.tn.nodes.some(n=>n.t===t))return {ok:false,why:['此处为资源点','a resource node stands here']};return old.apply(this,arguments);};}
 if(typeof window!=='undefined'&&window.__sn)window.__sn.snCanBuild=snCanBuild;
-window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,tnCost,tnCanCultivate,tnCultivate,V:TN.V};
+window.__tn={TN,TN_K,tnState,tnNode,tnAt,tnHeld,tnMonth,tnWork,tnAbandon,tnPresence,tnPresent,tnGuard,tnYield,tnStock,tnUpkeep,tnUpkeepEach,tnCard,tnInit,tnMigrate,tnCost,tnCanCultivate,tnCultivate,tnCanEstablish,tnEstablish,V:TN.V};
 // the settlement panel's "resource sites" box now lists the tile nodes around the settlement
 resourceSiteHelp=function(id,refresh){const box=document.createElement('div');box.className='wk';box.id='cResourceSites';const S=tnState(),c=TL.ready?TL.town[id]:null,R=id===HOME?7:5;
   box.innerHTML=`<b style="color:#e8ce98">${T('周边资源点','Resource nodes nearby')}</b><p class="tip">${T('资源点在地图格上：附近有清河兵力即可建工棚；产出存在资源点，靠马车运回清河。','Nodes stand on map tiles: raise a work camp where Qinghe has a presence; output waits at the node until a horse carriage brings it to Qinghe.')}</p>`;
