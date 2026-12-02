@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v1.01 — Longcheng Victory
+
+Winning a tactical campaign mission no longer depends on paying an administration fee to register the result. Previously, Longcheng could show Victory but leave its chapter active when fewer than 30 silver remained. Administrative chapter fees still apply. Continue an existing campaign or open Campaign orders to settle an already-recorded victory; the battle, casualties and captured equipment are not replayed.
+
+Checks: `longcheng-return.cjs` verifies zero-silver completion with Lin fit or wounded, banner survival, saved-victory recovery and repeated-load protection. `story-battles.cjs` and `calendar-campaign.cjs` verify rescue objectives, permanent character outcomes, finite forces and scheduled orders.
+
 ### v1.00 — Village Storehouses
 
 A dedicated wide, single-storey granary holds 8,000 grain at level 1, 12,000 at level 2 and 16,000 at level 3. Each settlement can build up to five separate warehouses through one compact Storehouses card. Construction uses local materials and the existing completion schedule. Storage models display their assigned local stock without duplicating inventory.

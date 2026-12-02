@@ -6,7 +6,8 @@ function campaignCalendar(){return CG.campaignCalendar||(CG.campaignCalendar={v:
 function calendarDate(c){return CAMPAIGN_DATES[CHRONICLE_CHAPTERS.indexOf(c)];}
 function calendarAttach(c){const spec=CALENDAR_COMBAT[c.id];if(!spec)return;if(!CALENDAR_ORIGINAL.has(c.id))CALENDAR_ORIGINAL.set(c.id,{scenario:c.scenario,site:c.site,war:c.war});Object.assign(c,{scenario:spec.scenario,site:spec.site,war:true,calendarBattle:true});}
 function calendarPrimary(c){if(c.calendarBattle&&!careFriendly(c.site)&&!chronWarOrigins(c).length&&!chronicle().threats[c.id]?.remaining)return [cg('friendly',c.site)];const town=c.charter||(c.id==='linhe'?'linhe':null);if(town&&!['qh','song'].includes(CG.T[town].own))return [cg('friendly',town)];if(c.id==='jingkang')return [cg('outcome')];if(c.scenario)return [cg('battle',c.id)];if(c.id==='hospital')return [cg('building','hosp',1,HOME)];return [cg('months',null,c.id==='arsenal'?6:1)];}
-function calendarFee(c){return c.cost.silver?{silver:Math.min(30,c.cost.silver)}:{};}
+// Tactical objectives settle through their battle result; lack of silver cannot block victory registration.
+function calendarFee(c){return !c.scenario&&c.cost.silver?{silver:Math.min(30,c.cost.silver)}:{};}
 function calendarTick(){
  if(!CG||CG.over||MODE==='battle'||CG.pend||CG.phase!==0||CG.queue.length||CALENDAR_BUSY)return false;const schedule=campaignCalendar(),now=campaignMonth();schedule.last=now;
  if(!missionChapterDone(1)){if(now>=2&&!schedule.opening.journey){schedule.opening.journey=now;schedule.notice='journey';cgLog('📜',Tz('第二回合军令：秦州商队出发，参谋备妥一键行程。','Turn 2 orders: the Qinzhou expedition is due; staff have prepared a one-click plan.'));}return false;}
