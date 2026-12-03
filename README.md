@@ -2,6 +2,14 @@
 
 A browser strategy game.
 
+### v1.04 — A Town of Your Own
+
+Commerce → Businesses now offers voluntary local patronage: village feasts (real grain and wine, a square celebration, +4 prosperity and +10 stationary troop morale; six-month cooldown), funded garrison drills (+1 experience and +5 morale next month for participants still stationed locally, capped at Veteran; three-month cooldown), and two permanent streetscape commissions (stone paving, then lantern avenues, each completing next month with +3 prosperity). Silver costs scale with the local force for feasts and drills; local gold covers silver shortfalls through the existing exchange. No people, troops or equipment are created. Lost towns cancel unfinished commissions. Paid projects and cooldowns survive saves.
+
+The frontier loading screen now uses a single language-specific loading phrase. Existing artwork readiness and Retry behavior remain intact.
+
+Checks: `town-patronage.cjs` covers actual desktop/phone purchases, gold and local supply charges, cooldowns, monthly completion, departed units, veteran caps, permanent rendering and save compatibility. Nearby checks: `advisers.cjs`, `campaign-ready.cjs`.
+
 ### v1.03 — Working Village
 
 Named artisans now fetch their own recipe inputs and carry completed goods as well as using dedicated porters. Busy porters can take another job from their delivery point; indoor warehouse exits remain physical. Supplied businesses no longer spend their early cycles waiting behind the entire village's porter queue. Work phases stay visible longer, while staff awaiting deliveries inspect tools and racks, walk around their facility or sit down. Campaign production, materials and turns remain authoritative.

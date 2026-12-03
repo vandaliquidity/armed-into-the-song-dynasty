@@ -15,7 +15,7 @@ function veilCovering(){return VEIL.on;}
 function veilBegin(id,t0,mode='cvil'){if(window.__noVeil)return;const A=ASSETS,d=veilEl();if(VEIL.st&&VEIL.st.raf)cancelAnimationFrame(VEIL.st.raf);clearTimeout(VEIL.st?.rm);
   d.style.transition='none';d.style.opacity='1';d.style.display='flex';d.style.pointerEvents='auto';void d.offsetWidth;d.style.transition='opacity .45s ease';
   let n='';try{n=(typeof CT!=='undefined'&&CT[id]&&CT[id].zh)||'';}catch(e){}document.getElementById('sceneVeilN').textContent=n;
-  d.querySelector('#sceneVeilRetry')?.remove();if(mode==='camp')document.getElementById('sceneVeilN').textContent=Tz('边事图','Campaign');d.children[1].textContent=mode==='camp'?Tz('载入山河 · LOADING','LOADING THE FRONTIER'):'入村 · ENTERING';
+  d.querySelector('#sceneVeilRetry')?.remove();if(mode==='camp')document.getElementById('sceneVeilN').textContent=Tz('边事图','The frontier');d.children[1].textContent=mode==='camp'?Tz('载入山河','Loading the frontier'):Tz('入村','Entering the village');
   VEIL.on=true;const st=VEIL.st={id,mode,t0:t0||performance.now(),n0:A.n,d0:A.done,frames:0,quiet:0};
   if(mode==='camp')campaignArtWarm();
   const tick=()=>{st.frames++;if(MODE!==st.mode){veilEnd(st,false,true);return;}const busy=veilBusy(st)||typeof sprReady!=='undefined'&&!sprReady;st.quiet=busy?0:st.quiet+1;

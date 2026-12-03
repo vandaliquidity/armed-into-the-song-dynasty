@@ -39,7 +39,7 @@ function townWalls(add,g,scene,s){const P=scene.streets.polygon,h=34+Math.min(3,
 }
 let TOWN_PAVING=null;
 function townRoadSurface(g,scene,road){
- const s=scene&&CG.T[scene.id],stone=s&&(s.prosp>=45||(s.bld.wall||0)>=2);
+ const s=scene&&CG.T[scene.id],stone=s&&(s.prosp>=45||(s.bld.wall||0)>=2||(s.patronage?.streets||0)>=1);
  if(!stone)return GROUNDS.lane?g.createPattern(GROUNDS.lane,'repeat'):'#b4a283';
  if(!TOWN_PAVING){const c=mkCanvas(112,64),p=c.getContext('2d');p.fillStyle='#89887a';p.fillRect(0,0,112,64);const R=srand(1731);for(let row=0;row<8;row++)for(let col=-1;col<8;col++){const x=col*16+(row%2)*8,y=row*8;p.fillStyle=['#aaa799','#b6b09e','#a4a494','#b0ac9b'][Math.floor(R()*4)];p.fillRect(x+.6,y+.6,15,7);p.strokeStyle='#d1cebc40';p.lineWidth=.5;p.strokeRect(x+1,y+1,14,6);for(let n=0;n<5;n++){p.fillStyle=n%2?'#686c6015':'#e4dcc91c';p.fillRect(x+R()*15,y+R()*7,1,.6);}}TOWN_PAVING=c;}
  return g.createPattern(TOWN_PAVING,'repeat');
@@ -53,7 +53,7 @@ function townHorseLife(add,g,scene,s,t,dt){const r=scene.byKey.stable,P=townPadd
 function townNearWall(streets,x,y,r=35){return streets.polygon.some((a,i)=>{const b=streets.polygon[(i+1)%streets.polygon.length],dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t)<r;});}
 
 // The warehouse forecourt is reserved before homes and workshops are placed.
-function townSquareGround(g,scene){const q=scene.square;if(!q)return;const [x0,y0,x1,y1]=q.rect,stone=CG.T[scene.id].prosp>=45;
+function townSquareGround(g,scene){const q=scene.square;if(!q)return;const [x0,y0,x1,y1]=q.rect,stone=CG.T[scene.id].prosp>=45||(CG.T[scene.id].patronage?.streets||0)>=1;
  g.save();g.fillStyle='#6d695b';g.fillRect(x0-3,y0-3,q.w+6,q.h+6);g.fillStyle=stone?townRoadSurface(g,{...scene,id:scene.id},{}):'#b6a481';g.fillRect(x0,y0,q.w,q.h);
  g.strokeStyle=stone?'#d3cbb866':'#89775555';g.lineWidth=.7;for(let y=y0+10;y<y1;y+=stone?12:24){g.beginPath();g.moveTo(x0+5,y);g.lineTo(x1-5,y);g.stroke();if(stone)for(let x=x0+((Math.floor((y-y0)/12)%2)*14);x<x1;x+=28){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+12);g.stroke();}}
  g.strokeStyle='#d9c9a5';g.lineWidth=3;g.strokeRect(x0+4,y0+4,q.w-8,q.h-8);g.restore();

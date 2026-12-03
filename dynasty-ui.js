@@ -25,6 +25,7 @@ function dynastyUI(id=CG?.T[CVIL.id]?.own==='qh'?CVIL.id:HOME,tab='business'){
   dynastyButton(actions,s.autoExport===false?'开启自动售货':'暂停自动售货',s.autoExport===false?'Enable automatic exports':'Pause automatic exports',()=>{s.autoExport=s.autoExport===false;dynastyRefresh(id);},plan);dynastyButton(actions,'查看本城','Visit this settlement',()=>{d.remove();showCVil(id);});body.appendChild(actions);
   dynastyButton(actions,s.accounts?'停用商号账房':'启用账房（每月2纸，出口价+15%）',s.accounts?'Disable merchant accounts':'Merchant accounts: 2 paper/month, +15% export price',()=>{s.accounts=!s.accounts;dynastyRefresh(id);},plan);
   body.insertAdjacentHTML('beforeend',`<p>${Tz('起步建议：先建炭窑与酒坊，再开酒楼。香膏作先从州县市场购买香药和油，等货车抵达后开工。','Suggested start: build a charcoal kiln and brewery, then open a restaurant. Buy herbs and oil from Song markets before opening the beauty workshop; wait for the carts to arrive.')}</p>`);
+  body.appendChild(townPatronPanel(id));
   const grid=document.createElement('div');grid.className='dy-business-grid';body.appendChild(grid);
   for(const [k,def]of Object.entries(DY_BUSINESSES)){
    const b=s.businesses[k]||{level:0},p=b.level?dynastyProduction(id,k):null,card=document.createElement('div');card.className='dy-business';card.dataset.business=k;card.style.setProperty('--shop-color',def.color);
