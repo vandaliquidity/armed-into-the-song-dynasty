@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),{startServer,browserOptions}=require('./s
 (async()=>{const {server,url}=await startServer();let browser;try{
  browser=await chromium.launch(browserOptions());const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));await page.goto(process.argv[2]||url,{waitUntil:'load'});await page.waitForFunction(()=>SONG_BUILDINGS.meta&&sprReady);
- await page.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;__sw.cstart();CG.evQ=[];CG.vw.autoCare=false;setLang('en');const s=CG.T[HOME];s.pop=3600;s.prosp=70;for(const k in s.bld)s.bld[k]=1;for(const k in DY_BUSINESSES)s.businesses[k]={level:1};for(const k of RAW)s.st[k]=2000;CAMP.res.silver=50000;showCVil(HOME);});
+ await page.evaluate(()=>{coachSave({off:1,seen:{}});LOGI.on=false;__sw.cstart();CG.evQ=[];CG.vw.autoCare=false;setLang('en');const s=CG.T[HOME];s.pop=3600;s.prosp=70;for(const k in s.bld)s.bld[k]=1;for(const k of STORE_KEYS)s.bld[k]=2;for(const k in DY_BUSINESSES)s.businesses[k]={level:1};for(const k of RAW)s.st[k]=2000;CAMP.res.silver=50000;showCVil(HOME);});
  await page.waitForFunction(()=>!VEIL.on&&townScene().present.every(r=>!songBuildingSpec(r)||songBuildingReady(songBuildingKey(r))),null,{timeout:90000});
  const checks=await page.evaluate(()=>{
   const out=[],ok=(v,m)=>{if(!v)throw Error(m);out.push(m);},sc=townScene(),s=CG.T[HOME],stages=new Map(),positions=new Map(),haulers=new Set(),visible=new Set(),required=['dev:smithy','biz:brewery','biz:pottery','dev:lumber'];

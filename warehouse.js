@@ -194,8 +194,8 @@ function whDraw(add,g,scene,s,key='store:0'){const R=scene.byKey[key];if(!R)retu
       else{for(const x0 of hx){if(!open)whDrawWall(g,G,f,x0,x0+WH.HW);whDrawFloor(g,G,f,x0,x0+WH.HW,open);}
       if(f>0&&hx.length>1)whDrawFloor(g,G,f,hx[0]+WH.HW,hx[1],false);}
       for(const p of G.pal){if(p.f!==f)continue;const pl=T.P[p.i];if(!pl)continue;const c=whPallet(pl.k,pl.n,S);g.drawImage(c,p.px-c._ox,p.py-c._oy,c.width/S,c.height/S);}
-      for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);if(f===0){whDrawReceiving(g,scene,R);for(const fn of scene.storageDraws?.get(R.k)||[])fn();}
-      if(f<G.F-1&&hx.length>1){if(!art||!whArtDraw(g,f%2?'stairL':'stairR',G.stairX[f%2],yf))whDrawStairs(g,G,f);for(const j of T.jobs)if(j.f===f+.5)whDrawWorker(g,j,S);}
+      for(const j of T.jobs)if(j.f===f)whDrawWorker(g,j,S);whDrawReceiving(g,scene,R,f);for(const fn of scene.storageDraws?.get(f===0?R.k:R.k+':'+f)||[])fn();
+      if(f<G.F-1&&hx.length>1){if(!art||!whArtDraw(g,f%2?'stairL':'stairR',G.stairX[f%2],yf))whDrawStairs(g,G,f);for(const j of T.jobs)if(j.f===f+.5)whDrawWorker(g,j,S);for(const fn of scene.storageDraws?.get(R.k+':'+(f+.5))||[])fn();}
       for(const x0 of hx)whFront(g,G,f,x0,x0+WH.HW,art,open);}
     if(!open){for(const x0 of hx){if(art)whArtDraw(g,'roof',x0,whFloorY(G,G.F));else{whDrawRoof(g,G,x0,x0+WH.HW);whDrawPosts(g,G,x0,x0+WH.HW);}}
       if(R.construction&&lv<3){const yt=whFloorY(G,G.F)-2;g.strokeStyle='rgba(120,96,50,.8)';g.lineWidth=1;for(const x0 of hx){for(const x of [x0,x0+WH.HW/2,x0+WH.HW]){g.beginPath();g.moveTo(x,yt);g.lineTo(x,yt-WH.FH);g.stroke();}g.beginPath();g.moveTo(x0,yt-WH.FH*.5);g.lineTo(x0+WH.HW,yt-WH.FH*.5);g.stroke();}}}});
@@ -207,29 +207,65 @@ townStocks=function(add,g,scene,s){for(const r of scene.stock)whDraw(add,g,scene
 {const old=townBuilding;townBuilding=function(add,g,r,s,t){if(r.model==='store'||r.model==='granary'){if(r.construction&&!r.built)add(r.y,()=>townFoundation(g,r,t));return;}return old.apply(this,arguments);};}
 window.__wh={WH,WH_ART,WH_KIT,whArt,whBlkKey,whTown,whShown,whTarget,whGeom,whLevel,whBuild,whSync,whStep,whSlot,whBlockSprite,whPallet,V:WH.V};
 
-// An explicit doorway segment is allowed into a storage building; ordinary routes stay outside.
-function whBay(r){return {dock:{x:r.x+18,y:r.y+32},feet:{x:r.x+18,y:r.y+8},goods:{x:r.x-4,y:r.y-10}};}
-function whBayPath(from,r,enter=true,to=null){const b=whBay(r),route=villageRoute(enter?from:b.dock,enter?b.dock:to);if(!route)return null;
- return enter?[...route,[b.feet.x,b.feet.y]]:[[from.x,from.y],[b.dock.x,b.dock.y],...route.slice(1)];
+// Village carriers use the same pallet coordinates and aisles as the warehouse renderer.
+function whBay(r){return {dock:{x:r.x,y:r.y+24},feet:{x:r.x+18,y:r.y+8},goods:{x:r.x-4,y:r.y-10}};}
+function whCarrierTarget(scene,r,k,pickup=false){
+ const state=CG.T[scene.id],lv=state.bld[warehouseBldKey(r.k)]||0,G=whGeom(r,lv);let T=whTown(scene.id,r.k);
+ if(!T||T.sig!==whSignature(scene.id)||T.lv!==lv||T.G.R.x!==r.x||T.G.R.y!==r.y)T=whBuild(scene.id,state,G);
+ const reserved=scene.jobs.filter(j=>j.state!=='done'&&j.storageTo?.k===r.k&&j.storageTarget),same=whOf(T,k);
+ let i=pickup?same.slice().reverse().find(i=>T.P[i].n>0):same.find(i=>T.P[i].n+reserved.filter(j=>j.storageTarget.i===i).length<WH.BPP);
+ if(i==null&&!pickup)i=whOrder(T.G).find(i=>!T.P[i]&&!reserved.some(j=>j.storageTarget.i===i&&j.k!==k));
+ if(i==null&&same.length)i=same.at(-1);if(i==null)return null;
+ const pallet=T.G.pal[i],n=T.P[i]?.n||0,slot=pickup||!(whPendingSpx(scene.id)[k]>0)?Math.max(0,n-1):Math.min(WH.BPP-1,n+reserved.filter(j=>j.storageTarget.i===i).length);
+ return {i,f:pallet.f,pallet,slot,goods:whSlotXY(pallet.px,pallet.py,slot),feet:{x:pallet.sx,y:pallet.sy},G:T.G};
 }
-function whResourceBuilding(scene,k,point){const r=townStore(k);if(!r||!['store','granary'].includes(r.model))return null;const p=townWarehousePoint(r);return Math.hypot(point.x-p.x,point.y-p.y)<2?r:null;}
-function whActorAdd(add,scene,actor,draw){const key=actor.storageKey||actor.storageTo?.k||actor.storageFrom?.k,r=scene.byKey[key];
- if(r&&actor.y<=r.y+14&&actor.y>=r.y-60&&Math.abs(actor.x-r.x)<(r.model==='granary'?215:150)){scene.storageDraws=scene.storageDraws||new Map();if(!scene.storageDraws.has(key))scene.storageDraws.set(key,[]);scene.storageDraws.get(key).push(draw);}else add(actor.y,draw);
+function whInsidePath(r,target,enter=true){const P=whPath(target.G,target.pallet,whBay(r).dock).map(p=>({...p,key:r.k}));return enter?P:P.reverse();}
+function whStoragePath(from,to,source=null,dest=null){
+ const head=source?whInsidePath(source.r,source.target,false):[{...from,f:-1}],tail=dest?whInsidePath(dest.r,dest.target):[{...to,f:-1}],route=villageRoute(head.at(-1),tail[0]);if(!route)return null;
+ return [...head,...route.map(([x,y])=>({x,y,f:-1})),...tail];
 }
-function whReceive(scene,r,k,n){scene.storageReceipts=scene.storageReceipts||[];scene.storageReceipts.push({key:r.k,k,n,t:CVIL.t});scene.storageReceipts=scene.storageReceipts.slice(-12);}
-function whDrawReceiving(g,scene,r){whArtDraw(g,'pallet',r.x-16,r.y+1);const lots=(scene.storageReceipts||[]).filter(l=>l.key===r.k).slice(-3);for(const [i,l]of lots.entries())songGoods(g,l.k,r.x-4+i*3,r.y-10-i*4,.31,EQ.includes(l.k));}
-{const old=townJob;townJob=function(scene,options){const job=old.apply(this,arguments);if(!job)return job;const to=whResourceBuilding(scene,job.k,options.to),from=whResourceBuilding(scene,job.k,options.from);
- if(to){const P=whBayPath(options.from,to);if(P){job.storageTo=to;job.storageKey=to.k;job.storageDrop=whBay(to).goods;job.P=P;job.L=vcLen(P);job.to=whBay(to).feet;const done=job.done;job.done=()=>{whReceive(scene,to,job.k,job.n);done?.();};}}
- if(from){const P=whBayPath(whBay(from).feet,from,false,options.to);if(P){job.storageFrom=from;job.storageKey=from.k;job.storagePickup=whBay(from).goods;job.P=P;job.L=vcLen(P);job.from=whBay(from).feet;}}
- return job;
+function whBayPath(actor,r,enter=true,to=null){
+ let target=actor.storageTarget;if(enter){target=whCarrierTarget(townScene(),r,actor.hold?.k||actor.job?.k,!!SPX.cur?.out);actor.storageTarget=target;}
+ if(!target)return null;const P=whStoragePath(actor,to||target.feet,enter?null:{r,target},enter?{r,target}:null);actor.storageFloorPath=P;return P?.map(p=>[p.x,p.y])||null;
+}
+function whResourceBuilding(scene,k,point){const r=townStore(k);if(!r||!['store','granary'].includes(r.model))return null;return ['input','output'].some(kind=>{const p=townWarehousePoint(r,kind);return Math.hypot(point.x-p.x,point.y-p.y)<2;})?r:null;}
+function whActorAdd(add,scene,actor,draw){
+ const key=actor.storageKey||actor.storageTo?.k||actor.storageFrom?.k,r=scene.byKey[key],floor=actor.storageFloor;
+ const inside=floor!=null?floor>=0:r&&actor.y<=r.y+14&&actor.y>=r.y-60&&Math.abs(actor.x-r.x)<(r.model==='granary'?215:150);
+ if(r&&inside){const pass=(floor||0)===0?key:key+':'+floor;scene.storageDraws=scene.storageDraws||new Map();if(!scene.storageDraws.has(pass))scene.storageDraws.set(pass,[]);scene.storageDraws.get(pass).push(draw);}else add(actor.y,draw);
+}
+function whReceive(scene,r,k,n,target){scene.storageReceipts=scene.storageReceipts||[];scene.storageReceipts.push({key:r.k,k,n,t:CVIL.t,target});scene.storageReceipts=scene.storageReceipts.slice(-12);}
+function whDrawReceiving(g,scene,r,f=0){for(const lot of (scene.storageReceipts||[]).filter(l=>l.key===r.k&&l.target?.f===f).slice(-3)){const T=whTown(scene.id,r.k),pl=T?.P[lot.target.i];if(!(CG.T[scene.id].st[lot.k]>0)||CVIL.t-lot.t>2||pl&&pl.k!==lot.k||pl?.k===lot.k&&pl.n>lot.target.slot)continue;whDrawBlock(g,lot.k,lot.target.goods.x,lot.target.goods.y,whDev(g));}}
+function whConfigureStorage(scene,job){
+ const from=job.storageFrom,to=job.storageTo,source=from&&whCarrierTarget(scene,from,job.k,true),dest=to&&whCarrierTarget(scene,to,job.k);
+ if(from&&!source||to&&!dest)return false;
+ const P=whStoragePath(job.originalFrom,job.originalTo,source?{r:from,target:source}:null,dest?{r:to,target:dest}:null);if(!P)return false;
+ job.storageSource=source;job.storageTarget=dest;job.storageTravel=P;job.P=P.map(p=>[p.x,p.y]);job.L=vcLen(job.P);
+ if(source){job.storagePickup=source.goods;job.from=source.feet;}if(dest){job.storageDrop=dest.goods;job.to=dest.feet;}
+ job.storageWait=false;return true;
+}
+{const old=townJob;townJob=function(scene,options){const job=old.apply(this,arguments);if(!job)return job;
+ job.storageTo=whResourceBuilding(scene,job.k,options.to);job.storageFrom=whResourceBuilding(scene,job.k,options.from);if(!job.storageTo&&!job.storageFrom)return job;
+ job.originalFrom={...options.from};job.originalTo={...options.to};job.storageKey=(job.storageTo||job.storageFrom).k;
+ job.storageWait=!whConfigureStorage(scene,job);const done=job.done;job.done=()=>{if(job.storageTo)whReceive(scene,job.storageTo,job.k,job.n,job.storageTarget);done?.();};return job;
 };}
-{const old=townJobStep;townJobStep=function(job,dt){if(job.state==='storageExit'){job.exitD=Math.min(job.exitL,job.exitD+70*dt);const p=vcAlong(job.exitP,job.exitD);job.x=p.x;job.y=p.y;job.face=p.f;job.phase+=dt*2;if(job.worker){job.worker.x=p.x;job.worker.y=p.y;job.worker.resident.position={x:p.x,y:p.y};}if(job.exitD>=job.exitL){job.state='done';if(job.worker)job.worker._busy=false;}return;}
- const scene=townScene();if(job._residentQueued&&job.state==='queued'&&job.storageFrom){const r=job.storageFrom;job.P[0]=[whBay(r).feet.x,whBay(r).feet.y];}
+function whCarrierFloor(job){
+ let P,d;if(job.state==='storageExit'){P=job.exitFloorPath;d=job.exitD;}else if(job.state==='approach'){P=job.storageApproachPath;d=job.approachDistance;}else if(['carry','return','unload'].includes(job.state)){P=job.storageTravel;d=job.d;}else if(job.state==='pickup'&&job.storageSource){job.storageFloor=job.storageSource.f;job.storageKey=job.storageFrom.k;return;}else{job.storageFloor=-1;return;}
+ whPathFloor(job,P,d);
+}
+function whPathFloor(job,P,d){
+ if(!P){job.storageFloor=-1;return;}let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],len=Math.hypot(b.x-a.x,b.y-a.y);if(acc+len>=d||i===P.length-1){const u=len?clamp((d-acc)/len,0,1):1;job.storageFloor=a.f===b.f?a.f:a.f<0||b.f<0?(u>=1?b.f:a.f):Math.min(a.f,b.f)+.5;job.storageKey=b.key||a.key||job.storageKey;return;}acc+=len;}
+}
+{const old=townJobStep;townJobStep=function(job,dt){
+ if(job.storageWait&&!whConfigureStorage(townScene(),job))return;
+ if(job.state==='storageExit'){job.exitD=Math.min(job.exitL,job.exitD+70*dt);const p=vcAlong(job.exitP,job.exitD);job.x=p.x;job.y=p.y;job.face=p.f;job.phase+=dt*2;if(job.worker){job.worker.x=p.x;job.worker.y=p.y;job.worker.resident.position={x:p.x,y:p.y};}whCarrierFloor(job);if(job.exitD>=job.exitL){job.state='done';if(job.worker)job.worker._busy=false;}return;}
  const result=old.apply(this,arguments);
  const handling=job.state==='pickup'?job.storagePickup:job.state==='unload'?job.storageDrop:null;if(handling){job.face=angLerp(job.face,Math.atan2(handling.y-job.y,handling.x-job.x),easeK(10,dt));if(job.worker)job.worker.f=job.face;}
- if(job.storageFrom&&job.state==='approach'&&!job.storageApproach){job.storageApproach=true;const p=job.worker;const P=whBayPath(p,job.storageFrom);if(P){job.approach=P;job.approachLength=vcLen(P);job.approachDistance=0;}}
- const exitStorage=job.deliveryComplete?job.storageTo:job.storageFrom;if(exitStorage&&job.state==='done'){const b=whBay(exitStorage);job.exitP=[[job.x,job.y],[b.dock.x,b.dock.y]];job.exitL=vcLen(job.exitP);job.exitD=0;job.state='storageExit';if(job.worker)job.worker._busy=true;}
- return result;
+ if(job.storageFrom&&job.state==='approach'&&!job.storageApproach){job.storageApproach=true;const P=whStoragePath(job.worker,job.from,null,{r:job.storageFrom,target:job.storageSource});if(P){job.storageApproachPath=P;job.approach=P.map(p=>[p.x,p.y]);job.approachLength=vcLen(job.approach);job.approachDistance=0;}}
+ if(job.storageTo&&job.state==='return'){job.deliveryComplete=true;job.state='done';}
+ const exitStorage=job.deliveryComplete?job.storageTo:job.storageFrom,target=job.deliveryComplete?job.storageTarget:job.storageSource;
+ if(exitStorage&&target&&job.state==='done'){job.exitFloorPath=whInsidePath(exitStorage,target,false);job.exitP=job.exitFloorPath.map(p=>[p.x,p.y]);job.exitL=vcLen(job.exitP);job.exitD=0;job.state='storageExit';if(job.worker)job.worker._busy=true;}
+ whCarrierFloor(job);return result;
 };}
 
 function whModelIcon(kind){const c=mkCanvas(500,210),paint=()=>{const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);const R={x:250,y:182,model:kind==='granary'?'granary':'store'},G=whGeom(R,1);for(const x of G.halls)whArtDraw(g,'back0',x,R.y);for(const p of G.pal.slice(0,kind==='granary'?5:3)){const pal=whPallet(kind==='granary'?'grain':'timber',18,1);g.drawImage(pal,p.px-pal._ox,p.py-pal._oy,pal.width,pal.height);}for(const x of G.halls){whFront(g,G,0,x,x+WH.HW,true,false);whArtDraw(g,'roof',x,R.y-WH.FH);}};whArtLoad();if(WH_ART.ok)paint();else WH_ART.img?.addEventListener('load',paint,{once:true});return c;}

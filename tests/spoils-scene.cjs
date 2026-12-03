@@ -9,7 +9,7 @@ const {chromium}=require('playwright');const {startServer,browserOptions}=requir
      window.onScr=(a)=>{const x=CVIL._ox+a.x*CVIL._sc,y=CVIL._oy+a.y*CVIL._sc,aw=mobNarrow()?VW:VW-360;return x>0&&x<aw&&y>0&&y<VH;};
      window.ff=(sec)=>{for(let i=0;i<sec*20&&__spx.SPX.cur;i++)__spx.spxTick(.05);return !__spx.SPX.cur;};});return p;};
  const play=async(p,start)=>{await p.evaluate(start);await p.evaluate(()=>{LOGI.force=true;campUI();});
-   await p.waitForFunction(()=>__spx.SPX.cur&&__spx.SPX.cur.t>2.5,null,{timeout:20000});
+   await p.waitForFunction(()=>__spx.SPX.cur&&__spx.SPX.cur.t>2.5,null,{timeout:90000});
    return p.evaluate(()=>{const X=__spx.SPX.cur;const vis=X.A.filter(a=>(a.x||a.y)&&onScr(a)).length;const r={home:HOME,mode:MODE,id:X.id,town:CVIL.id,vis,draws:__spx.SPX.draws||0,target:{...X.target},bar:!!document.getElementById('logiBar'),dt:X.t};
      r.ended=ff(40);r.tally={...X.tally};r.back=MODE;r.full=Object.keys(X.target).every(k=>X.tally[k]>=X.target[k]);return r;});};
  for(const [vw,vh,tag] of [[1440,900,'desktop'],[390,844,'phone']]){

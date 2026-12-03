@@ -2,6 +2,14 @@
 
 A browser strategy game.
 
+### v1.05 — To the Pallet
+
+Village deliveries now target the actual resource pallet and stack slot, rather than the separate receiving prop at the warehouse front. The same resident walks through the front aisle, places the load at the pile and exits along the aisle. Upper-floor loads use the real stair path and draw on the correct floor. Cart unloading and captured-stock loading use these pallet targets too. Storage handoffs draw the same blocks as the pile; the extra front receiving pallet is removed. Initial approach paths also retain the resident's exact starting position, avoiding a snap onto the navigation grid.
+
+When no pallet can represent a resource in an overfilled warehouse, its visual delivery waits for a slot instead of dumping on the ground. This does not alter campaign inventory or production. The fully supplied activity fixture now uses level-two warehouses to fit its 2,000 units of every resource.
+
+Checks: `warehouse-pallet-delivery.cjs` covers ground-floor and upper-floor stack coordinates, physical placement and pickup, stairs, exit paths, full-pallet waiting and resource conservation. Nearby coverage: `storage-handoffs-stage.cjs`, `building-activity.cjs`, `town-economy.cjs`, `warehouse-visibility.cjs` and `spoils-scene.cjs` (desktop and phone).
+
 ### v1.04 — A Town of Your Own
 
 Commerce → Businesses now offers voluntary local patronage: village feasts (real grain and wine, a square celebration, +4 prosperity and +10 stationary troop morale; six-month cooldown), funded garrison drills (+1 experience and +5 morale next month for participants still stationed locally, capped at Veteran; three-month cooldown), and two permanent streetscape commissions (stone paving, then lantern avenues, each completing next month with +3 prosperity). Silver costs scale with the local force for feasts and drills; local gold covers silver shortfalls through the existing exchange. No people, troops or equipment are created. Lost towns cancel unfinished commissions. Paid projects and cooldowns survive saves.
