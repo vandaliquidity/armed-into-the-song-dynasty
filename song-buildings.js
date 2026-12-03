@@ -7,7 +7,7 @@ function songBuildingKey(r,id=CVIL.id){
  if(r.k==='yard')return 'barracks';if(r.k==='stable')return 'stable';
  if(r.k==='hospital'||r.dev==='hosp')return 'hospital';
  if(r.biz)return r.biz;
- if(r.k==='hall'||r.k==='memorial')return r.k;if(r.dev){const names={saddle:'saddlery',fire:'firelance',armour:'armourer',armorer:'armourer',saltw:'saltworks',powder:'firelance',saddler:'saddlery',tower:(CG.T[id].bld.tower||0)>1?'watchtower_l2':'watchtower_l1'};return names[r.dev]||({saddler:'saddlery',powder:'firelance'}[r.model])||r.dev;}
+ if(r.k==='hall'||r.k==='memorial')return r.k;if(r.dev){const names={saddle:'saddlery',fire:'firelance',armour:'armourer',armorer:'armourer',saltw:'saltworks',powder:'firelance',saddler:'saddlery',tower:(CG.T[id].bld.tower||0)>1?'watchtower_l2':'watchtower_l1'};return names[r.dev]||r.dev;}
  return {saddler:'saddlery',powder:'firelance'}[r.model]||r.model;
 }
 function songBuildingSpec(r,id=CVIL.id){return SONG_BUILDINGS.meta?.buildings[songBuildingKey(r,id)];}
@@ -41,7 +41,7 @@ function songBuildingPlacement(r){const spec=songBuildingSpec(r);if(!spec)return
 }
 function songBuildingPoint(r,kind='input'){
  if((r.model==='store'||r.model==='granary')&&typeof townWarehousePoint==='function')return townWarehousePoint(r,kind);
- const at=songBuildingPlacement(r),p=at?.spec[kind==='output'?'output_rack_wu_from_anchor':'input_pile_wu_from_anchor'];
+ const at=songBuildingPlacement(r);if(at?.spec.class==='S')return {x:at.x+(kind==='output'?24:-24),y:at.y+28};const p=at?.spec[kind==='output'?'output_rack_wu_from_anchor':'input_pile_wu_from_anchor'];
  return at&&p?{x:at.x+p.x,y:at.y+p.y}:{...r.door};
 }
 // Furniture occupies the same world coordinates in drawing, routing and work.
@@ -61,6 +61,7 @@ function songBuildingFurniture(add,g,r){
  });
 }
 function songBuildingLevel(r,s){return r.biz?s.businesses?.[r.biz]?.level||0:r.k.startsWith('store:')?s.bld.store||0:r.k==='treasury'?1:r.k==='armoury'?s.bld.yard||0:r.k==='yard'?s.bld.yard||0:r.k==='stable'?s.bld.stable||0:r.dev?s.bld[r.dev]||0:1;}
+function songBuildingWorkVisible(r){const at=songBuildingPlacement(r);return at&&[...(TOWN.scene?.staffAssignments?.values()||[])].some(p=>!p._busy&&p._work?.r===r&&p._work.busy&&Math.abs(p.x-at.x)<at.w*.45&&p.y>at.y-at.h&&p.y<at.y+10);}
 function songBuildingLayers(add,g,r,s,t){
  if(!songBuildingAllowed()||!r.built)return false;const at=songBuildingPlacement(r);if(!at||!songBuildingReady(at.key))return false;
  const {key,spec,x,y,w,h}=at,level=songBuildingLevel(r,s),cut=spec.class==='W';
@@ -68,7 +69,7 @@ function songBuildingLayers(add,g,r,s,t){
  if(cut){
   songBuildingFurniture(add,g,r);
   add(y+1,()=>{songBuildingDraw(g,key,'props',x,y,w,h);});
-  add(y+3,()=>{const a=songBuildingRoofAlpha();SONG_BUILDINGS.stats.roofAlpha=a;songBuildingDraw(g,key,level>=3&&spec.layers.includes('roof_l3')?'roof_l3':'roof',x,y,w,h,a);});
+  add(y+3,()=>{const a=Math.min(songBuildingRoofAlpha(),songBuildingWorkVisible(r) ? .22 : 1);SONG_BUILDINGS.stats.roofAlpha=a;songBuildingDraw(g,key,level>=3&&spec.layers.includes('roof_l3')?'roof_l3':'roof',x,y,w,h,a);});
  }
  return true;
 }

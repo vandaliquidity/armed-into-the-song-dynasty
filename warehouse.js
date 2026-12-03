@@ -228,7 +228,7 @@ function whDrawReceiving(g,scene,r){whArtDraw(g,'pallet',r.x-16,r.y+1);const lot
  const result=old.apply(this,arguments);
  const handling=job.state==='pickup'?job.storagePickup:job.state==='unload'?job.storageDrop:null;if(handling){job.face=angLerp(job.face,Math.atan2(handling.y-job.y,handling.x-job.x),easeK(10,dt));if(job.worker)job.worker.f=job.face;}
  if(job.storageFrom&&job.state==='approach'&&!job.storageApproach){job.storageApproach=true;const p=job.worker;const P=whBayPath(p,job.storageFrom);if(P){job.approach=P;job.approachLength=vcLen(P);job.approachDistance=0;}}
- if(job.storageFrom&&job.state==='done'){const b=whBay(job.storageFrom);job.exitP=[[job.x,job.y],[b.dock.x,b.dock.y]];job.exitL=vcLen(job.exitP);job.exitD=0;job.state='storageExit';if(job.worker)job.worker._busy=true;}
+ const exitStorage=job.deliveryComplete?job.storageTo:job.storageFrom;if(exitStorage&&job.state==='done'){const b=whBay(exitStorage);job.exitP=[[job.x,job.y],[b.dock.x,b.dock.y]];job.exitL=vcLen(job.exitP);job.exitD=0;job.state='storageExit';if(job.worker)job.worker._busy=true;}
  return result;
 };}
 

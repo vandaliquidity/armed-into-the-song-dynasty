@@ -1,7 +1,7 @@
 'use strict';
 // Physical presentation of work. These buffers never own campaign inventory.
 function townWorkBuffers(scene,r){scene.workBuffers=scene.workBuffers||new Map();if(!scene.workBuffers.has(r.k))scene.workBuffers.set(r.k,{input:{},bench:{},output:{}});return scene.workBuffers.get(r.k);}
-function townToolPoint(r){if(r.model==='store'||r.model==='granary')return townWarehousePoint(r,'tool');const a=songBuildingPlacement(r);return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
+function townToolPoint(r){if(r.model==='store'||r.model==='granary')return townWarehousePoint(r,'tool');const a=songBuildingPlacement(r);if(a?.spec.class==='S')return {x:a.x+35,y:a.y+28};return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
 function townToolKind(act){return {hammer:'hammer',tend:'tongs',weave:'needle',count:'brush',stir:'ladle',pour:'ladle',lift:'basket',stack:'basket',push:'shovel'}[act]||'hammer';}
 function townWorkGoal(p,point,stage,dt,delay=.45){const a=p._activity;p._work.x=point.x;p._work.y=point.y;p._work.busy=['takeTool','returnTool','takeInput','placeInput','takeOutput','placeOutput'].includes(stage);p._work.act=p._work.busy?'lift':p._work.act;if(a.stage!==stage){a.stage=stage;a.elapsed=0;}if(Math.hypot(p.x-point.x,p.y-point.y)>17){a.elapsed=0;return false;}a.elapsed+=dt;return a.elapsed>=delay;}
 function townConfigureWork(scene,p,r,work,busy,index){
@@ -11,7 +11,7 @@ function townConfigureWork(scene,p,r,work,busy,index){
   const old=scene.byKey[p.resident.tool.owner],goal=old?.built?townToolPoint(old):p.home?.door||rack;
   if(townWorkGoal(p,goal,'returnTool',dt)){p.resident.tool=null;a.stage='idle';a.elapsed=0;}return;
  }
- if(!busy){townRestWork(scene,p,r,work,index);return;}
+ if(!busy){if(cycle)townWaitWork(scene,p,r,work,index);else townRestWork(scene,p,r,work,index);return;}
  if(!p.resident.tool){if(townWorkGoal(p,rack,'takeTool',dt)){p.resident.tool={owner:r.k,slot:index,kind};a.stage='idle';a.elapsed=0;}return;}
  if(!cycle&&r.construction==null&&work.field==null){
   a.service=(a.service||0)+dt;const phase=a.service%28;
@@ -24,13 +24,19 @@ function townConfigureWork(scene,p,r,work,busy,index){
   if(!a.cargo){if(townWorkGoal(p,station,'takeOutput',dt)){a.cargo={k:item.k,n:item.n,kind:'output'};a.stage='idle';a.elapsed=0;}return;}
   if(townWorkGoal(p,songBuildingPoint(r,'output'),'placeOutput',dt)){buffers.output[item.k]=item.n;item.placed=true;a.cargo=null;a.stage='idle';a.elapsed=0;if(cycle.finishedItems.every(item=>item.placed))cycle.readyToDispatch=true;}return;
  }
- if(cycle?.state==='input'&&!a.cargo&&!Object.values(buffers.input).some(n=>n>0)){townRestWork(scene,p,r,work,index);return;}
+ if(cycle?.state==='input'&&!a.cargo&&!Object.values(buffers.input).some(n=>n>0)){townWaitWork(scene,p,r,work,index);return;}
  if(cycle&&['input','work'].includes(cycle.state)){
   if(a.cargo){if(townWorkGoal(p,station,'placeInput',dt)){buffers.bench[a.cargo.k]=(buffers.bench[a.cargo.k]||0)+a.cargo.n;a.cargo=null;a.stage='idle';a.elapsed=0;}return;}
   const item=Object.entries(buffers.input).find(([,n])=>n>0);if(item){if(townWorkGoal(p,songBuildingPoint(r,'input'),'takeInput',dt)){a.cargo={k:item[0],n:item[1],kind:'input'};buffers.input[item[0]]=0;a.stage='idle';a.elapsed=0;}return;}
  }
  p._work.x=station.x;p._work.y=station.y;const reached=Math.hypot(p.x-station.x,p.y-station.y)<18;
  a.stage=reached?'work':'walkToWork';work.busy=reached&&(!cycle||cycle.state==='work');
+}
+function townWaitWork(scene,p,r,work,index){
+ const a=p._activity;a.waitTime=(a.waitTime||0)+(scene.workDt||0);const phase=Math.floor((a.waitTime+(p.resident.seed%17))/7)%4;
+ if(phase===3){townRestWork(scene,p,r,work,index);return;}
+ const goal=phase===0?{x:work.x,y:work.y}:phase===1?townToolPoint(r):songBuildingPoint(r,'output');
+ work.x=goal.x;work.y=goal.y;work.act='count';work.busy=Math.hypot(p.x-goal.x,p.y-goal.y)<12;work.rest=false;a.stage=work.busy?'inspect':'walkToInspect';
 }
 function townRestWork(scene,p,r,work,index){
  const a=p._activity,at=songBuildingPlacement(r),side=index%2?-1:1;

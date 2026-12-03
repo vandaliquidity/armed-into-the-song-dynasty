@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v1.03 — Working Village
+
+Named artisans now fetch their own recipe inputs and carry completed goods as well as using dedicated porters. Busy porters can take another job from their delivery point; indoor warehouse exits remain physical. Supplied businesses no longer spend their early cycles waiting behind the entire village's porter queue. Work phases stay visible longer, while staff awaiting deliveries inspect tools and racks, walk around their facility or sit down. Campaign production, materials and turns remain authoritative.
+
+The hall, barracks and watchtower gain resident duty routines. The lumber camp now selects its own registered model and stations instead of the saddlery. Active cutaway buildings expose their working residents even at the wider village scale. Carrier sprites retain the artisan's existing civilian appearance.
+
+Checks: `building-activity.cjs` tests all supplied businesses and workshops in a developed town, moving civic staff, self-hauling, actual rendered worker visibility, idle routines and unchanged campaign resources. `town-economy.cjs`, `village-work-actions.cjs` and `storage-handoffs-stage.cjs` cover production dependencies, tool use, crop work and indoor loading.
+
+Known check limitation: `cutaway-village.cjs` still expects 30 homes in the fully built five-warehouse layout; both the prior renderer and this release fit 28. The remaining cutaway, routing, save and phone assertions pass when that pre-existing capacity mismatch is isolated. The 30-home assertion remains unchanged.
+
 ### v1.02 — Advance & Reform
 
 Qinghe crossbows now shoot at 300 tactical distance normally and 350 with formation enabled. Targeting, formation volley scheduling, the volley command and siege orders use the same range. Other ranged units retain their existing ranges.
