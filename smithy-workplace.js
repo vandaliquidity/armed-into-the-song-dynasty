@@ -1,6 +1,6 @@
 'use strict';
 // One baked geometry contract owns the smithy's objects, walking and contact points.
-const SMITHY={v:'1.07',meta:null,im:null,ready:false,failed:false,promise:null};
+const SMITHY={v:'1.08',meta:null,im:null,ready:false,failed:false,promise:null};
 function smithyLoad(){if(SMITHY.promise)return SMITHY.promise;SMITHY.promise=Promise.all([
  fetch('assets/song/smithy/smithy.json?v='+SMITHY.v).then(r=>{if(!r.ok)throw Error('Smithy contract');return r.json();}),
  new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.onload=()=>resolve(im);im.onerror=reject;im.src='assets/song/smithy/smithy.webp?v='+SMITHY.v;})
@@ -21,7 +21,8 @@ function smithyWeapon(g,k,x,y,scale=1,hot=false,headOnly=false,angle=0){g.save()
   if(!headOnly){g.strokeStyle='#825b36';g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(0,-5);g.stroke();g.strokeStyle='#514637';g.lineWidth=1;g.beginPath();g.moveTo(-3,-5);g.lineTo(3,-5);g.stroke();}
  }g.restore();}
 function smithyCargo(g,k,x,y,carry=false){if(k==='spear'||k==='dao')smithyWeapon(g,k,x,y,carry?.72:.85,false,false,carry?.75:.07);else whDrawBlock(g,k,x,y,whDev(g));}
-function smithyWorkpiece(g,k,x,y,hot=true){smithyWeapon(g,k,x-4,y,.70,hot,true,Math.PI/2);}
+function smithyWorkpiece(g,k,x,y,hot=true){smithyWeapon(g,k,x-(k==='dao'?6.3:3.15),y,.70,hot,true,Math.PI/2);}
+function smithyStrikePoint(r){const hit=SMITHY.meta.hands.man_forge0.contact;return {x:r.x+hit.x,y:r.y+SMITHY.meta.points.anvilSurface.y};}
 function smithyFireOn(scene){const cycle=scene?.production?.get('wk:smithy');return !!cycle?.smithyLit&&['work','finished','output'].includes(cycle.state);}
 function smithyFire(g,r,t,boost=false){const p=smithyPoint(r,'fire');smithyPiece(g,'embers',r);g.save();
  const glow=g.createRadialGradient(p.x,p.y,1,p.x,p.y,19);glow.addColorStop(0,'#ffad4b70');glow.addColorStop(1,'#ff681000');g.fillStyle=glow;g.fillRect(p.x-19,p.y-19,38,38);
@@ -39,8 +40,7 @@ function smithyDraw(add,g,r,s,t){
  for(const name of ['floor','structure','furnace','anvil','input','output','tools','seat','sign','frontpost0','frontpost1','frontpost2']){const piece=SMITHY.meta.pieces[name];if(piece)add(r.y+piece.depth,()=>{smithyPiece(g,name,r);if(name==='sign'&&SMITHY.meta.points.sign){const p=smithyPoint(r,'sign');g.save();g.textAlign='center';g.font='600 7px "Noto Serif SC",SimSun,serif';g.fillStyle='#e3d4af';g.fillText('鐵匠鋪',p.x,p.y+2,34);g.restore();}});}
  const bell=SMITHY.meta.pieces['bellows0'];add(r.y+bell.depth,()=>smithyPiece(g,'bellows'+(active&&a.stage==='bellows'?frame:0),r));
  const fire=smithyPoint(r,'fire'),scene=TOWN.scene,item=smithyItem(scene,r),furnaceDepth=r.y+SMITHY.meta.pieces.furnace.depth+.2;if(smithyFireOn(scene))add(furnaceDepth,()=>smithyFire(g,r,t,active&&a.stage==='bellows'));
- const top=smithyPoint(r,'anvilSurface'),buffers=scene?.workBuffers?.get(r.k);if(buffers&&Object.values(buffers.bench).some(n=>n>0)&&!a?.smithy?.workpieceHeld){const heating=(a?.smithy?.step||0)<3,point=heating?fire:top;add(heating?furnaceDepth+.1:r.y+SMITHY.meta.pieces.anvil.depth+.2,()=>smithyWorkpiece(g,item,point.x,point.y,smithyFireOn(scene)));}
- if(active&&a.stage==='work'&&frame===0)add(top.y+1,()=>{g.fillStyle='#f2b750';for(let i=0;i<5;i++)g.fillRect(top.x+(i-2)*3,top.y-2-Math.abs(i-2)*2,1.2,1.2);});
+ const buffers=scene?.workBuffers?.get(r.k);if(buffers&&Object.values(buffers.bench).some(n=>n>0)&&!a?.smithy?.workpieceHeld){const heating=(a?.smithy?.step||0)<3,point=heating?fire:smithyStrikePoint(r);if(!(active&&a.stage==='work'))add(heating?furnaceDepth+.1:r.y+SMITHY.meta.pieces.anvil.depth+.2,()=>smithyWorkpiece(g,item,point.x,point.y,smithyFireOn(scene)));}
  add(r.y+9,()=>{const alpha=SMITHY.meta&&p?Math.min(.16,songBuildingRoofAlpha()):songBuildingRoofAlpha();smithyPiece(g,'roof',r,alpha);});
  CVIL.hot.unshift({r:[r.x-80,r.y-155,r.x+80,r.y],t:Tz('鐵匠鋪','Smithy')});
 }
@@ -61,7 +61,17 @@ function smithyFlow(scene,p,r,work,cycle){
 function smithyWorker(g,p,t){const a=p._activity;if(!p._work?.busy||!a?.smithy||!['stoke','bellows','heat','work'].includes(a.stage))return false;
  const action=a.stage==='work'?'forge':a.stage==='bellows'?'bellows':'heat',frame=Math.floor(a.smithy.elapsed*6)%6,role=p.spr==='vil_e'?'elder':p.spr==='vil_w'?'woman':'man',name=role+'_'+action+frame,piece=SMITHY.meta.pieces[name];if(!piece)return false;
  const offset={x:p.x-p._work.r.x-piece.foot.x,y:p.y-p._work.r.y-piece.foot.y};smithyPiece(g,name,p._work.r,1,offset);
- const hands=SMITHY.meta.hands[name],at=q=>({x:p._work.r.x+q.x+offset.x,y:p._work.r.y+q.y+offset.y});if(hands&&action!=='bellows'){const grip=at(hands.right),end=at(hands.contact);g.save();g.strokeStyle=action==='forge'?'#775638':'#535b58';g.lineWidth=action==='forge'?1.6:1.1;g.lineCap='round';g.beginPath();g.moveTo(grip.x,grip.y);g.lineTo(end.x,end.y);g.stroke();g.restore();}return true;
+ const hands=SMITHY.meta.hands[name],at=q=>({x:p._work.r.x+q.x+offset.x,y:p._work.r.y+q.y+offset.y});if(hands&&action!=='bellows'){const grip=at(hands.right),end=at(hands.contact);g.save();
+ if(action==='forge'){
+  const hit=smithyStrikePoint(p._work.r);smithyWorkpiece(g,smithyItem(TOWN.scene,p._work.r),hit.x,hit.y,true);
+  const left=at(hands.left);g.strokeStyle='#59615d';g.lineWidth=1;g.beginPath();g.moveTo(left.x,left.y);g.lineTo(hit.x-3,hit.y);g.stroke();
+ }
+ g.strokeStyle=action==='forge'?'#775638':'#535b58';g.lineWidth=action==='forge'?1.6:1.1;g.lineCap='round';g.beginPath();g.moveTo(grip.x,grip.y);g.lineTo(end.x,end.y);g.stroke();
+ if(action==='forge'){
+  g.fillStyle='#6e7776';g.strokeStyle='#303936';g.lineWidth=.6;g.fillRect(end.x-2.6,end.y-1.5,5.2,2.5);g.strokeRect(end.x-2.6,end.y-1.5,5.2,2.5);
+  if(frame===0){const hit=smithyStrikePoint(p._work.r);g.fillStyle='#ffd775';for(let i=0;i<5;i++)g.fillRect(hit.x+(i-2)*2.3,hit.y-2-Math.abs(i-2)*1.6,1,1);}
+ }
+ g.restore();}return true;
 }
 function smithyContains(r,p){const b=SMITHY.meta.floor,x=p.x-r.x,y=p.y-r.y;return x>=b[0]-2&&x<=b[2]+2&&y>=b[1]-2&&y<=b[3]+2||Math.abs(x)<18&&y>=b[3]-3&&y<=30;}
 function smithyObstacles(r){return SMITHY.meta.fixtures.map(b=>[r.x+b[0]-2,r.y+b[1]-2,r.x+b[2]+2,r.y+b[3]+2]);}

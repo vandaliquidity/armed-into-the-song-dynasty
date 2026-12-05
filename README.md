@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v1.08 — At the Anvil
+
+Shared raw-material drawing now uses the current warehouse models for workshop buffers, carried loads, harvests and construction materials, including coal and stone. Equipment racks retain their dedicated models. The smith's visible metal is centred under the hammer's exported strike point; tongs, hammer head and impact sparks draw with the smith so the worker cannot obscure the contact.
+
+Checks: `smithy-fire-steel.cjs` additionally covers every supported shared raw material, hammer lift/contact and actual metal visibility in the assembled scene. Existing fire, production, recruitment and save checks remain in place.
+
 ### v1.07 — Fire & Steel
 
 The working smithy now has visible animated furnace flames that stay lit while the smith moves between stations. Incoming materials use the current warehouse resource models and are lowered onto the intake pallet surface. Outgoing loads are picked up from the output bench.
