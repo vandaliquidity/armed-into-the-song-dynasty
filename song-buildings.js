@@ -24,6 +24,7 @@ function songBuildingsLoad(){
  for(const k of keys)songBuildingLoad(k,B.tier);
 }
 function songBuildingLoad(key,tier=songBuildingTier()){
+ if(key==='smithy'&&typeof smithyLoad==='function'){smithyLoad();return;}
  const B=SONG_BUILDINGS,spec=B.meta?.buildings[key],token=tier+':'+key;if(!spec||B.ready.has(token)||B.loading.has(token)||B.failed.has(token))return;
  const promise=Promise.all(spec.layers.map(layer=>new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.onload=()=>resolve([layer,im]);im.onerror=()=>reject(Error(key+' '+layer));im.src='assets/'+tier+'/bld_'+key+'__'+layer+'.webp?v='+B.version;}))).then(images=>{for(const [layer,im]of images)B.images.set(token+':'+layer,im);B.ready.add(token);SONG_ART.maps.clear();songInvalidate();}).catch(()=>B.failed.add(token)).finally(()=>B.loading.delete(token));B.loading.set(token,promise);
 }

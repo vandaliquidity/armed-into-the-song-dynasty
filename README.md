@@ -2,6 +2,14 @@
 
 A browser strategy game.
 
+### v1.07 — Fire & Steel
+
+The working smithy now has visible animated furnace flames that stay lit while the smith moves between stations. Incoming materials use the current warehouse resource models and are lowered onto the intake pallet surface. Outgoing loads are picked up from the output bench.
+
+The selected spear or sabre appears as its own heated workpiece, finished weapon and carried equipment. A batch retains its original weapon when orders change; the following batch adopts the new order. Campaign manufacture and soldier recruitment use the same equipment keys. Obsolete painted smithy layers are no longer requested. This remains the functional draft; further graphics polish is deferred.
+
+Checks: `smithy-fire-steel.cjs` covers visible animated flames, pallet placement, current resource models, order changes, real equipment production and recruitment, save persistence and conserved campaign state. Nearby coverage: `smithy-workplace.cjs`, `town-economy.cjs` and `warehouse-pallet-delivery.cjs`.
+
 ### v1.06 — The Working Smithy (functional draft)
 
 The smithy is the first modular workplace prototype. Its floor, timber frame, roof, foreground pillars, masonry furnace, anvil, bellows, tool rack, intake pallet, output bench and stool are separate baked components. The same offline scene exports their physical locations, furniture obstacles and animated smith poses. A named resident collects real recipe inputs, tends the furnace, pumps the moving bellows, heats the metal, walks to the anvil, forges, and places finished gear for collection. Heat and sparks follow valid work; missing inputs stop the sequence. Men, women and elderly residents retain corresponding work appearances. Existing campaign production, recipes, inventory, soldier counts and time are unchanged by rendering.

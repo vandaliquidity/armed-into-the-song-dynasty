@@ -6,7 +6,7 @@ function townToolKind(act){return {hammer:'hammer',tend:'tongs',weave:'needle',c
 function townWorkGoal(p,point,stage,dt,delay=.45){const a=p._activity;p._work.x=point.x;p._work.y=point.y;p._work.busy=['takeTool','returnTool','takeInput','placeInput','takeOutput','placeOutput'].includes(stage);p._work.act=p._work.busy?'lift':p._work.act;if(a.stage!==stage){a.stage=stage;a.elapsed=0;}const reach=typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work.r)?1:17;if(Math.hypot(p.x-point.x,p.y-point.y)>reach){a.elapsed=0;return false;}a.elapsed+=dt;return a.elapsed>=delay;}
 function townConfigureWork(scene,p,r,work,busy,index){
  const dt=scene.workDt||0,a=p._activity||(p._activity={stage:'idle',elapsed:0,cargo:null}),cycle=[...(scene.production?.values()||[])].find(c=>c.plan.r.k===r.k),buffers=townWorkBuffers(scene,r),station={x:work.x,y:work.y},rack=townToolPoint(r),kind=work.tool||townToolKind(work.act);
- if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)&&cycle?.state==='input')a.smithy=null;
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)&&cycle&&['input','rest'].includes(cycle.state)){cycle.smithyLit=false;if(cycle.state==='input')a.smithy=null;}
  if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)&&a.cargo?.kind==='input')Object.assign(station,smithyPoint(r,'furnace'));
  a.cycle=cycle;a.owner=r.k;work.tool=kind;work.dir=work.dir??3;work.rest=false;
  if(p.resident.tool&&(p.resident.tool.owner!==r.k||p.resident.tool.kind!==kind||!busy)){
@@ -69,11 +69,11 @@ function townDrawTool(g,kind,x,y,phase=0,held=false){
 }
 function townDrawWorkerCargo(g,p,t){
  if(p._work?.rest)return;
- if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r)&&p._activity?.smithy?.workpieceHeld){const hand=songCarryAnchor(p.spr,p.x,p.y,p.f)||{x:p.x+5,y:p.y-10},tip={x:hand.x+Math.cos(p.f)*8,y:hand.y+Math.sin(p.f)*3};g.save();g.strokeStyle='#434b49';g.lineWidth=1.3;g.beginPath();g.moveTo(hand.x,hand.y);g.lineTo(tip.x,tip.y);g.stroke();g.fillStyle='#c76b30';g.fillRect(tip.x-4,tip.y-2,8,3);g.restore();return;}
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r)&&p._activity?.smithy?.workpieceHeld){const hand=songCarryAnchor(p.spr,p.x,p.y,p.f)||{x:p.x+5,y:p.y-10},tip={x:hand.x+Math.cos(p.f)*8,y:hand.y+Math.sin(p.f)*3};g.save();g.strokeStyle='#434b49';g.lineWidth=1.3;g.beginPath();g.moveTo(hand.x,hand.y);g.lineTo(tip.x,tip.y);g.stroke();smithyWorkpiece(g,smithyItem(townScene(),p._work.r),tip.x,tip.y,true);g.restore();return;}
 
  if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r)&&p._work.busy&&['stoke','bellows','heat','work'].includes(p._activity?.stage))return;
  const a=p._activity,hand={x:p.x+Math.cos(p.f||0)*7,y:p.y-9+Math.sin(p.f||0)*2};
- if(a?.cargo)songGoods(g,a.cargo.k,hand.x,hand.y,.32,EQ.includes(a.cargo.k));
+ if(a?.cargo){if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r))smithyCargo(g,a.cargo.k,hand.x,hand.y,true);else songGoods(g,a.cargo.k,hand.x,hand.y,.32,EQ.includes(a.cargo.k));}
  else if(p.resident.tool&&(a?.stage!=='work'||p._work?.field!=null))townDrawTool(g,p.resident.tool.kind,hand.x,hand.y,p.ph*TAU,true);
 }
 function townWorkbenchPoint(r){if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r))return smithyPoint(r,'anvilSurface');const p=songBuildingStations(r)[0];return p?{x:p.x+Math.cos((p.dir??3)*Math.PI/2)*8,y:p.y-13}:r.door;}

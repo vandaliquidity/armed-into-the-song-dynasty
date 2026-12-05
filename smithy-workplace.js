@@ -1,6 +1,6 @@
 'use strict';
 // One baked geometry contract owns the smithy's objects, walking and contact points.
-const SMITHY={v:'1.06',meta:null,im:null,ready:false,failed:false,promise:null};
+const SMITHY={v:'1.07',meta:null,im:null,ready:false,failed:false,promise:null};
 function smithyLoad(){if(SMITHY.promise)return SMITHY.promise;SMITHY.promise=Promise.all([
  fetch('assets/song/smithy/smithy.json?v='+SMITHY.v).then(r=>{if(!r.ok)throw Error('Smithy contract');return r.json();}),
  new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.onload=()=>resolve(im);im.onerror=reject;im.src='assets/song/smithy/smithy.webp?v='+SMITHY.v;})
@@ -8,6 +8,28 @@ function smithyLoad(){if(SMITHY.promise)return SMITHY.promise;SMITHY.promise=Pro
 function smithyReady(){if(!SMITHY.ready){smithyLoad();if(typeof veilNeed==='function'&&!SMITHY.failed)veilNeed('smithy','workplace');}return SMITHY.ready;}
 function smithyIs(r){return r?.dev==='smithy'&&songBuildingAllowed();}
 function smithyPoint(r,key){const p=SMITHY.meta.points[key];return {x:r.x+p.x,y:r.y+p.y};}
+function smithyItem(scene,r){const cycle=scene.production?.get('wk:smithy');return Object.keys(cycle?.plan.output||{})[0]||wkOrder(scene.id,'smithy');}
+function smithyPalletSlot(r,k){const p=smithyPoint(r,'inputSurface'),keys=Object.keys(TOWN.scene?.production?.get('wk:smithy')?.plan.input||wkPlan(CVIL.id,'smithy')?.R||{ore:1,timber:1}),slot=Math.max(0,keys.indexOf(k));return {x:p.x-11+(slot%2)*11,y:p.y+3-Math.floor(slot/2)*5};}
+// Individual equipment, keyed exactly like the items consumed by unit recruitment.
+function smithyWeapon(g,k,x,y,scale=1,hot=false,headOnly=false,angle=0){g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);g.lineJoin='round';g.lineCap='round';
+ const steel=hot?'#f3a147':'#bfc9c6',edge=hot?'#a84320':'#485450';g.strokeStyle=edge;g.lineWidth=.65;g.fillStyle=steel;
+ if(k==='spear'){
+  if(!headOnly){g.strokeStyle='#735133';g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.lineTo(0,-28);g.stroke();g.strokeStyle=edge;}
+  const base=headOnly?0:-27;g.beginPath();g.moveTo(0,base-9);g.lineTo(2.1,base-3);g.lineTo(.9,base);g.lineTo(-.9,base);g.lineTo(-2.1,base-3);g.closePath();g.fill();g.stroke();g.strokeStyle=hot?'#ffe4a2':'#edf1dd';g.lineWidth=.5;g.beginPath();g.moveTo(0,base-8);g.lineTo(0,base-1);g.stroke();
+ }else if(k==='dao'){
+  const base=headOnly?0:-5;g.beginPath();g.moveTo(-.8,base);g.lineTo(-.8,base-13);g.quadraticCurveTo(-.4,base-17,2.8,base-18);g.lineTo(1.7,base-14);g.lineTo(1.4,base);g.closePath();g.fill();g.stroke();
+  if(!headOnly){g.strokeStyle='#825b36';g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(0,-5);g.stroke();g.strokeStyle='#514637';g.lineWidth=1;g.beginPath();g.moveTo(-3,-5);g.lineTo(3,-5);g.stroke();}
+ }g.restore();}
+function smithyCargo(g,k,x,y,carry=false){if(k==='spear'||k==='dao')smithyWeapon(g,k,x,y,carry?.72:.85,false,false,carry?.75:.07);else whDrawBlock(g,k,x,y,whDev(g));}
+function smithyWorkpiece(g,k,x,y,hot=true){smithyWeapon(g,k,x-4,y,.70,hot,true,Math.PI/2);}
+function smithyFireOn(scene){const cycle=scene?.production?.get('wk:smithy');return !!cycle?.smithyLit&&['work','finished','output'].includes(cycle.state);}
+function smithyFire(g,r,t,boost=false){const p=smithyPoint(r,'fire');smithyPiece(g,'embers',r);g.save();
+ const glow=g.createRadialGradient(p.x,p.y,1,p.x,p.y,19);glow.addColorStop(0,'#ffad4b70');glow.addColorStop(1,'#ff681000');g.fillStyle=glow;g.fillRect(p.x-19,p.y-19,38,38);
+ g.beginPath();g.rect(p.x-10.5,p.y-7.5,21,15);g.clip();
+ for(let i=0;i<5;i++){const x=p.x-7+i*3.5,base=p.y+6,h=(boost?11:8)+Math.sin(t*10+i*1.7)*2,lean=Math.sin(t*8+i)*1.7;
+  g.fillStyle=i%2?'#f79526':'#df4a12';g.beginPath();g.moveTo(x-2.8,base);g.bezierCurveTo(x-3,base-h*.45,x+lean-1,base-h*.75,x+lean,base-h);g.bezierCurveTo(x+lean+1,base-h*.6,x+3,base-h*.3,x+2.5,base);g.closePath();g.fill();
+  g.fillStyle='#ffe594';g.beginPath();g.moveTo(x-1.2,base);g.quadraticCurveTo(x,base-h*.75,x+1.3,base);g.fill();
+ }g.restore();}
 function smithyPiece(g,name,r,alpha=1,offset=null){const p=SMITHY.meta.pieces[name];if(!p||alpha<=0)return;g.save();g.globalAlpha*=alpha;g.drawImage(SMITHY.im,...p.rect,r.x+p.offset[0]+(offset?.x||0),r.y+p.offset[1]+(offset?.y||0),...p.size);g.restore();}
 function smithyStamp(g,layer,x,y,w,h,alpha=1){if(!smithyReady())return false;g.save();g.translate(x,y);g.scale(w/190,h/170);const r={x:0,y:0};
  const names=layer==='roof'?['roof']:layer==='base'?['floor','structure','furnace','anvil','input','output','tools','seat','bellows0','frontpost0','frontpost2']:[];
@@ -16,14 +38,15 @@ function smithyDraw(add,g,r,s,t){
  const p=TOWN.scene?.staffAssignments?.get(r.k+':0'),a=p?._activity,active=!!p&&!p._busy&&p._work?.busy&&['stoke','bellows','heat','work'].includes(a?.stage),frame=active?Math.floor((a.smithy?.elapsed||0)*6)%6:0;
  for(const name of ['floor','structure','furnace','anvil','input','output','tools','seat','sign','frontpost0','frontpost1','frontpost2']){const piece=SMITHY.meta.pieces[name];if(piece)add(r.y+piece.depth,()=>{smithyPiece(g,name,r);if(name==='sign'&&SMITHY.meta.points.sign){const p=smithyPoint(r,'sign');g.save();g.textAlign='center';g.font='600 7px "Noto Serif SC",SimSun,serif';g.fillStyle='#e3d4af';g.fillText('鐵匠鋪',p.x,p.y+2,34);g.restore();}});}
  const bell=SMITHY.meta.pieces['bellows0'];add(r.y+bell.depth,()=>smithyPiece(g,'bellows'+(active&&a.stage==='bellows'?frame:0),r));
- const fire=smithyPoint(r,'fire');if(active)add(fire.y,()=>{smithyPiece(g,'embers',r);g.save();g.globalCompositeOperation='screen';const radius=5+(a.stage==='bellows'?3:1)+Math.sin(t*12)*.8,gr=g.createRadialGradient(fire.x,fire.y,0,fire.x,fire.y,radius*1.7);gr.addColorStop(0,'#ffb64bcc');gr.addColorStop(1,'#e95b1800');g.fillStyle=gr;g.fillRect(fire.x-radius*2,fire.y-radius*2,radius*4,radius*4);g.restore();});
- const top=smithyPoint(r,'anvilSurface'),buffers=TOWN.scene?.workBuffers?.get(r.k);if(buffers&&Object.values(buffers.bench).some(n=>n>0)&&!a?.smithy?.workpieceHeld){const point=(a?.smithy?.step||0)<3?fire:top;add(point.y,()=>{g.fillStyle=active?'#c76b30':'#59615e';g.fillRect(point.x-5,point.y-2,10,3);});}
+ const fire=smithyPoint(r,'fire'),scene=TOWN.scene,item=smithyItem(scene,r),furnaceDepth=r.y+SMITHY.meta.pieces.furnace.depth+.2;if(smithyFireOn(scene))add(furnaceDepth,()=>smithyFire(g,r,t,active&&a.stage==='bellows'));
+ const top=smithyPoint(r,'anvilSurface'),buffers=scene?.workBuffers?.get(r.k);if(buffers&&Object.values(buffers.bench).some(n=>n>0)&&!a?.smithy?.workpieceHeld){const heating=(a?.smithy?.step||0)<3,point=heating?fire:top;add(heating?furnaceDepth+.1:r.y+SMITHY.meta.pieces.anvil.depth+.2,()=>smithyWorkpiece(g,item,point.x,point.y,smithyFireOn(scene)));}
  if(active&&a.stage==='work'&&frame===0)add(top.y+1,()=>{g.fillStyle='#f2b750';for(let i=0;i<5;i++)g.fillRect(top.x+(i-2)*3,top.y-2-Math.abs(i-2)*2,1.2,1.2);});
  add(r.y+9,()=>{const alpha=SMITHY.meta&&p?Math.min(.16,songBuildingRoofAlpha()):songBuildingRoofAlpha();smithyPiece(g,'roof',r,alpha);});
  CVIL.hot.unshift({r:[r.x-80,r.y-155,r.x+80,r.y],t:Tz('鐵匠鋪','Smithy')});
 }
 function smithyBuffers(add,g,scene,r){const b=scene.workBuffers?.get(r.k);if(!b)return;
- for(const [key,surface]of [['input','inputSurface'],['output','outputSurface']]){const point=smithyPoint(r,surface),items=Object.entries(b[key]).filter(([,n])=>n>0);if(items.length)add(point.y+.1,()=>items.forEach(([k],i)=>songGoods(g,k,point.x+i*9,point.y,.30,EQ.includes(k))));}
+ const inputs=Object.entries(b.input).filter(([,n])=>n>0);if(inputs.length)add(r.y+SMITHY.meta.pieces.input.depth+.2,()=>inputs.forEach(([k])=>{const p=smithyPalletSlot(r,k);smithyCargo(g,k,p.x,p.y);}));
+ const outputs=Object.entries(b.output).filter(([,n])=>n>0),surface=smithyPoint(r,'outputSurface');if(outputs.length)add(r.y+SMITHY.meta.pieces.output.depth+.2,()=>outputs.forEach(([k,n])=>{for(let i=0;i<Math.min(3,n);i++)smithyWeapon(g,k,surface.x-8+i*7,surface.y,.85);}));
  const person=scene.staffAssignments.get(r.k+':0');if(person?.resident.tool?.owner!==r.k){const point=smithyPoint(r,'tool');add(point.y-1,()=>townDrawTool(g,'hammer',point.x,point.y-12));}
 }
 function smithyFlow(scene,p,r,work,cycle){
@@ -32,6 +55,7 @@ function smithyFlow(scene,p,r,work,cycle){
  const f=a.smithy||(a.smithy={step:0,elapsed:0}),steps=[['furnace','stoke',1.8],['bellows','bellows',2],['furnace','heat',1.5],['anvil','work',Infinity]],step=steps[f.step],point=smithyPoint(r,step[0]),at=Math.hypot(p.x-point.x,p.y-point.y)<1;
  work.x=point.x;work.y=point.y;work.busy=at;work.rest=false;work.dir=3;a.stage=at?step[1]:'walkToStation';a.smithyAction=step[1];
  f.workpieceHeld=f.step===3&&!at;
+ if(at&&f.step===0)cycle.smithyLit=true;
  if(at){f.elapsed+=(scene.workDt||0);if(f.elapsed>=step[2]){f.step++;f.elapsed=0;}}
 }
 function smithyWorker(g,p,t){const a=p._activity;if(!p._work?.busy||!a?.smithy||!['stoke','bellows','heat','work'].includes(a.stage))return false;
@@ -51,3 +75,11 @@ function smithyLocalRoute(r,from,to){const rects=smithyObstacles(r),points=[from
 {const old=walkTo8;walkTo8=function(p,speed,dt){if(!SMITHY.ready||!smithyIs(p._work?.r))return old.apply(this,arguments);const goal={x:p.tx,y:p.ty},key=goal.x+','+goal.y;if(p._smithyRoute?.key!==key)p._smithyRoute={key,P:villageRoute(p,goal),i:0};const route=p._smithyRoute;if(!route.P)return false;
  while(route.i<route.P.length-1&&Math.hypot(p.x-route.P[route.i][0],p.y-route.P[route.i][1])<.3)route.i++;const q=route.P[route.i],d=Math.hypot(q[0]-p.x,q[1]-p.y),step=Math.min(d,speed*dt);if(step>0){p.x+=(q[0]-p.x)*step/d;p.y+=(q[1]-p.y)*step/d;p.f=angLerp(p.f||0,Math.atan2(q[1]-p.y,q[0]-p.x),Math.min(1,dt*10));p.ph+=step/30;}return step>0;};}
 setTimeout(smithyLoad,0);
+
+// A workshop destination denotes the carrier's feet; handling targets the real surface.
+{const old=townJob;townJob=function(scene,options){const job=old.apply(this,arguments),r=scene.byKey['dev:smithy'];if(!job||!SMITHY.ready||!r?.built||!smithyIs(r))return job;
+ const input=smithyPoint(r,'input'),output=smithyPoint(r,'output');
+ if(Math.hypot(options.to.x-input.x,options.to.y-input.y)<1){job.smithyTo=r.k;job.storageDrop=smithyPalletSlot(r,job.k);}
+ if(Math.hypot(options.from.x-output.x,options.from.y-output.y)<1){job.smithyFrom=r.k;job.storagePickup=smithyPoint(r,'outputSurface');}
+ return job;};}
+{const old=setOrder;setOrder=function(id,k,item){const ok=old.apply(this,arguments);if(ok&&k==='smithy'&&TOWN.scene?.id===id)TOWN.scene.planClock=0;return ok;};}
