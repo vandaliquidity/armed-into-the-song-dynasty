@@ -2,6 +2,16 @@
 
 A browser strategy game.
 
+### v1.06 — The Working Smithy (functional draft)
+
+The smithy is the first modular workplace prototype. Its floor, timber frame, roof, foreground pillars, masonry furnace, anvil, bellows, tool rack, intake pallet, output bench and stool are separate baked components. The same offline scene exports their physical locations, furniture obstacles and animated smith poses. A named resident collects real recipe inputs, tends the furnace, pumps the moving bellows, heats the metal, walks to the anvil, forges, and places finished gear for collection. Heat and sparks follow valid work; missing inputs stop the sequence. Men, women and elderly residents retain corresponding work appearances. Existing campaign production, recipes, inventory, soldier counts and time are unchanged by rendering.
+
+This is a functional 2.5D draft for testing equipment contact, routes, depth and economic interactions. Graphics polish follows in a separate pass. The original building footprint is retained; other village buildings keep their current artwork. Saves retain resident identities, tools and campaign progress; a saved smith visually embedded in the new furniture is placed at the entrance when the scene is constructed.
+
+Rebuild with Blender in background using `art/smithy/build_smithy.py`, then `python art/smithy/pack_smithy.py`. Geometry reuses the existing civilian rig; no live 3D engine is added. Baked components and exported coordinates are in `assets/song/smithy/`.
+
+Checks: `smithy-workplace.cjs` tests the assembled objects' actual visibility, exact routes around equipment, hammer/anvil contact, the complete work sequence, shortages, resident identity and conserved campaign state. Nearby checks cover town production, work actions, developed-town activity and warehouse pallet deliveries.
+
 ### v1.05 — To the Pallet
 
 Village deliveries now target the actual resource pallet and stack slot, rather than the separate receiving prop at the warehouse front. The same resident walks through the front aisle, places the load at the pile and exits along the aisle. Upper-floor loads use the real stair path and draw on the correct floor. Cart unloading and captured-stock loading use these pallet targets too. Storage handoffs draw the same blocks as the pile; the extra front receiving pallet is removed. Initial approach paths also retain the resident's exact starting position, avoiding a snap onto the navigation grid.

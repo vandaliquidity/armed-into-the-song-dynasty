@@ -1,11 +1,13 @@
 'use strict';
 // Physical presentation of work. These buffers never own campaign inventory.
 function townWorkBuffers(scene,r){scene.workBuffers=scene.workBuffers||new Map();if(!scene.workBuffers.has(r.k))scene.workBuffers.set(r.k,{input:{},bench:{},output:{}});return scene.workBuffers.get(r.k);}
-function townToolPoint(r){if(r.model==='store'||r.model==='granary')return townWarehousePoint(r,'tool');const a=songBuildingPlacement(r);if(a?.spec.class==='S')return {x:a.x+35,y:a.y+28};return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
+function townToolPoint(r){if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r))return smithyPoint(r,'tool');if(r.model==='store'||r.model==='granary')return townWarehousePoint(r,'tool');const a=songBuildingPlacement(r);if(a?.spec.class==='S')return {x:a.x+35,y:a.y+28};return a?{x:a.x-a.w*.23,y:a.y-23}:{x:r.x-30,y:r.y-12};}
 function townToolKind(act){return {hammer:'hammer',tend:'tongs',weave:'needle',count:'brush',stir:'ladle',pour:'ladle',lift:'basket',stack:'basket',push:'shovel'}[act]||'hammer';}
-function townWorkGoal(p,point,stage,dt,delay=.45){const a=p._activity;p._work.x=point.x;p._work.y=point.y;p._work.busy=['takeTool','returnTool','takeInput','placeInput','takeOutput','placeOutput'].includes(stage);p._work.act=p._work.busy?'lift':p._work.act;if(a.stage!==stage){a.stage=stage;a.elapsed=0;}if(Math.hypot(p.x-point.x,p.y-point.y)>17){a.elapsed=0;return false;}a.elapsed+=dt;return a.elapsed>=delay;}
+function townWorkGoal(p,point,stage,dt,delay=.45){const a=p._activity;p._work.x=point.x;p._work.y=point.y;p._work.busy=['takeTool','returnTool','takeInput','placeInput','takeOutput','placeOutput'].includes(stage);p._work.act=p._work.busy?'lift':p._work.act;if(a.stage!==stage){a.stage=stage;a.elapsed=0;}const reach=typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work.r)?1:17;if(Math.hypot(p.x-point.x,p.y-point.y)>reach){a.elapsed=0;return false;}a.elapsed+=dt;return a.elapsed>=delay;}
 function townConfigureWork(scene,p,r,work,busy,index){
  const dt=scene.workDt||0,a=p._activity||(p._activity={stage:'idle',elapsed:0,cargo:null}),cycle=[...(scene.production?.values()||[])].find(c=>c.plan.r.k===r.k),buffers=townWorkBuffers(scene,r),station={x:work.x,y:work.y},rack=townToolPoint(r),kind=work.tool||townToolKind(work.act);
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)&&cycle?.state==='input')a.smithy=null;
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)&&a.cargo?.kind==='input')Object.assign(station,smithyPoint(r,'furnace'));
  a.cycle=cycle;a.owner=r.k;work.tool=kind;work.dir=work.dir??3;work.rest=false;
  if(p.resident.tool&&(p.resident.tool.owner!==r.k||p.resident.tool.kind!==kind||!busy)){
   const old=scene.byKey[p.resident.tool.owner],goal=old?.built?townToolPoint(old):p.home?.door||rack;
@@ -31,6 +33,7 @@ function townConfigureWork(scene,p,r,work,busy,index){
  }
  p._work.x=station.x;p._work.y=station.y;const reached=Math.hypot(p.x-station.x,p.y-station.y)<18;
  a.stage=reached?'work':'walkToWork';work.busy=reached&&(!cycle||cycle.state==='work');
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r))smithyFlow(scene,p,r,work,cycle);
 }
 function townWaitWork(scene,p,r,work,index){
  const a=p._activity;a.waitTime=(a.waitTime||0)+(scene.workDt||0);const phase=Math.floor((a.waitTime+(p.resident.seed%17))/7)%4;
@@ -41,7 +44,8 @@ function townWaitWork(scene,p,r,work,index){
 function townRestWork(scene,p,r,work,index){
  const a=p._activity,at=songBuildingPlacement(r),side=index%2?-1:1;
  const target=(r.model==='store'||r.model==='granary')?townWarehousePoint(r,'seat'):{x:(at?.x||r.x)+side*Math.min(28,(at?.w||r.w)*.14),y:(at?.y||r.y)-22};
- const nav=townNav(),cell=villageNearest(nav,target.x,target.y);work.x=(cell%nav.W+.5)*nav.C;work.y=(Math.floor(cell/nav.W)+.5)*nav.C;
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r))Object.assign(target,smithyPoint(r,'seat'));
+ const nav=townNav(),cell=villageNearest(nav,target.x,target.y);const exact=typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r);work.x=exact?target.x:(cell%nav.W+.5)*nav.C;work.y=exact?target.y:(Math.floor(cell/nav.W)+.5)*nav.C;
  work.busy=false;work.rest=true;work.dir=1;const reached=Math.hypot(p.x-work.x,p.y-work.y)<7;
  a.stage=reached?'sit':'walkToSeat';a.cargo=null;
 }
@@ -65,13 +69,17 @@ function townDrawTool(g,kind,x,y,phase=0,held=false){
 }
 function townDrawWorkerCargo(g,p,t){
  if(p._work?.rest)return;
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r)&&p._activity?.smithy?.workpieceHeld){const hand=songCarryAnchor(p.spr,p.x,p.y,p.f)||{x:p.x+5,y:p.y-10},tip={x:hand.x+Math.cos(p.f)*8,y:hand.y+Math.sin(p.f)*3};g.save();g.strokeStyle='#434b49';g.lineWidth=1.3;g.beginPath();g.moveTo(hand.x,hand.y);g.lineTo(tip.x,tip.y);g.stroke();g.fillStyle='#c76b30';g.fillRect(tip.x-4,tip.y-2,8,3);g.restore();return;}
+
+ if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(p._work?.r)&&p._work.busy&&['stoke','bellows','heat','work'].includes(p._activity?.stage))return;
  const a=p._activity,hand={x:p.x+Math.cos(p.f||0)*7,y:p.y-9+Math.sin(p.f||0)*2};
  if(a?.cargo)songGoods(g,a.cargo.k,hand.x,hand.y,.32,EQ.includes(a.cargo.k));
  else if(p.resident.tool&&(a?.stage!=='work'||p._work?.field!=null))townDrawTool(g,p.resident.tool.kind,hand.x,hand.y,p.ph*TAU,true);
 }
-function townWorkbenchPoint(r){const p=songBuildingStations(r)[0];return p?{x:p.x+Math.cos((p.dir??3)*Math.PI/2)*8,y:p.y-13}:r.door;}
+function townWorkbenchPoint(r){if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r))return smithyPoint(r,'anvilSurface');const p=songBuildingStations(r)[0];return p?{x:p.x+Math.cos((p.dir??3)*Math.PI/2)*8,y:p.y-13}:r.door;}
 function townDrawWorkBuffers(add,g,scene){
  for(const r of scene.records.filter(r=>r.built||r.construction)){
+  if(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r)){smithyBuffers(add,g,scene,r);continue;}
   const b=scene.workBuffers?.get(r.k);if(b){for(const [slot,point]of [['input',songBuildingPoint(r,'input')],['bench',townWorkbenchPoint(r)],['output',songBuildingPoint(r,'output')]]){
    const items=Object.entries(b[slot]).filter(([,n])=>n>0);if(items.length)add(point.y-.5,()=>items.forEach(([k],i)=>songGoods(g,k,point.x+i%2*10,point.y-Math.floor(i/2)*9,.42,EQ.includes(k))));
   }}

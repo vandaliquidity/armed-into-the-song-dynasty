@@ -21,12 +21,13 @@ function townResidentsBind(scene){
  scene.people.length=n;for(let i=0;i<n;i++){const record=roll.people[i],p=scene.people[i];p.resident=record;p.spr=record.role==='porter'?'porter':record.role==='child'?'vil_k':record.role==='elder'?'vil_e':i%2?'vil_w':'villager';p.home=scene.byKey[record.home]||scene.housing[i%Math.max(1,scene.housing.length)];p._work=null;p._busy=false;if(record.position&&villageFree(townNav(),record.position.x,record.position.y)){p.x=record.position.x;p.y=record.position.y;}else if(p.home){p.x=p.home.door.x;p.y=p.home.door.y;}p.tx=p.x;p.ty=p.y;}
  for(const p of scene.people)if(p.resident.arrival&&!p.resident.position){p.x=scene.gate.x;p.y=scene.gate.y+30;p.tx=p.home?.door.x||p.x;p.ty=p.home?.door.y||p.y;p.wait=0;}
  scene.residentRoll=roll;scene.staffAssignments=new Map();scene.porters=scene.people.filter(p=>p.resident.role==='porter');for(const p of scene.people){if(scene.porters.length>=porters)break;if(p.resident.role==='resident'&&!p.resident.workplace){p.resident.role='porter';p.spr='porter';scene.porters.push(p);}}
+ if(typeof smithyBind==='function')smithyBind(scene);
 }
 function townResidentsPrepare(scene){for(const p of scene.people)if(p.resident)p._work=null;}
 function townStaff(add,g,scene,r,act,busy,t,index=0,point=null){
  if(!scene.residentRoll)return false;const code=r.k+':'+index;let p=scene.staffAssignments.get(code);if(p?._herding){scene.staffAssignments.delete(code);p=null;}
  if(!p){const assigned=new Set(scene.staffAssignments.values());p=scene.people.find(p=>!p._herding&&p.resident.workplace===r.k&&!assigned.has(p)&&!['porter','child'].includes(p.resident.role))||scene.people.find(p=>!p._herding&&!assigned.has(p)&&!['porter','child'].includes(p.resident.role));if(!p)return true;scene.staffAssignments.set(code,p);}
- const sites=songBuildingStations(r),q=point||sites[index%Math.max(1,sites.length)]||{x:r.x,y:r.y-8};if(!p.resident.position&&!p.resident.arrival){const nav=townNav(),cell=villageNearest(nav,q.x,q.y);p.x=(cell%nav.W+.5)*nav.C;p.y=(Math.floor(cell/nav.W)+.5)*nav.C;p.tx=p.x;p.ty=p.y;p._route=null;p.resident.position={x:p.x,y:p.y};}p._work={r,act,busy,x:q.x,y:q.y,tool:q.tool,field:q.field,dir:q.dir};p.resident.workplace=r.k;if(typeof townConfigureWork==='function')townConfigureWork(scene,p,r,p._work,busy,index);return true;
+ const sites=songBuildingStations(r),q=point||sites[index%Math.max(1,sites.length)]||{x:r.x,y:r.y-8};if(!p.resident.position&&!p.resident.arrival){const nav=townNav(),cell=villageNearest(nav,q.x,q.y),exact=typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(r);p.x=exact?q.x:(cell%nav.W+.5)*nav.C;p.y=exact?q.y:(Math.floor(cell/nav.W)+.5)*nav.C;p.tx=p.x;p.ty=p.y;p._route=null;p.resident.position={x:p.x,y:p.y};}p._work={r,act,busy,x:q.x,y:q.y,tool:q.tool,field:q.field,dir:q.dir};p.resident.workplace=r.k;if(typeof townConfigureWork==='function')townConfigureWork(scene,p,r,p._work,busy,index);return true;
 }
 function townResidentLife(add,g,scene,p,t,dt){
  if(!p.resident)return false;if(p._busy){townResidentHot(p);return true;}
@@ -34,7 +35,7 @@ function townResidentLife(add,g,scene,p,t,dt){
   if(move)add(p.y,()=>{sprUnit(p.spr,p.x,p.y,9,p.f,frontierWalkFrame(p.spr,p.ph));townDrawWorkerCargo(g,p,t);});
   else{const dir=work.dir??3;p.f=dir*Math.PI/2;add(p.y,()=>{
    if(work.rest)songSeated(g,p);
-   else if(work.busy)vpWorker(g,p.x,p.y,work.act,dir,1+Math.floor(t*5)%5);
+   else if(work.busy){if(!(typeof SMITHY!=='undefined'&&SMITHY.ready&&smithyIs(work.r)&&smithyWorker(g,p,t)))vpWorker(g,p.x,p.y,work.act,dir,1+Math.floor(t*5)%5);}
    else sprUnit(p.spr,p.x,p.y,9,p.f,0);
    townDrawWorkerCargo(g,p,t);
   });}
