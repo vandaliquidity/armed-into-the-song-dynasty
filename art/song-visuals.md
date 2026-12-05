@@ -1,4 +1,38 @@
-# Song visual assets, v0.61
+# Song visual assets and direction
+
+## Combined visual target — 5 December 2026
+
+This section records the user's current reference direction. It guides future asset and interaction work; the sections below document the existing asset generations.
+
+### Reference roles
+
+- **Legatus:** the official Steam trailer's workshop sequence around 28–32 seconds and its camp screenshots establish readable open work yards, exposed furniture, characters large enough to understand, nearby tools and stockpiles, and activity anchored to specific equipment. Use these principles with original Northern Song architecture and clothing.
+- **User-supplied Steel & Rubble clip (`RDT_20261205_134714.mp4`):** reviewed across its approximately 50-second duration. Use its coherent oblique perspective, substantial buildings, seasonal terrain/building variations and grounded smoke/lighting as references for environmental consistency. Its rain/mud captions are descriptions of that game, not new authorised balance rules for this game.
+- **User-supplied Reddit screenshots (`Screenshot_20261205-134835.png` and `Screenshot_20261205-134843.png`):** describe a code-authored model → offline renderer → directional sprite-sheet approach. The longer explanation is another commenter's proposed reconstruction, not verified source code. Treat the pipeline as a feasible technique, not proof of the clip's exact implementation or an instruction to replace the engine.
+
+### Production approach
+
+Keep the browser game's 2.5D sprite presentation. Build on the existing Python/Blender offline bakers (`build_song_people.py`, `build_song_rest.py`, `build_song_animals.py`); these already construct and pose geometry in code. A separate C ray tracer is an optional production experiment, not a prerequisite. Geometry supplies repeatable proportions, poses, materials and attachment points; art direction supplies restrained painted surfaces and clear silhouettes. Primitive geometry alone does not supply the illustrated finish of Legatus.
+
+Use one calibrated orthographic camera (the established 38-degree elevation as the starting point), lighting direction, world scale and palette for each asset family. Render buildings as registered base/floor, rear structure, furniture, foreground occluders, roof and shadow layers. Share geometry and registration across construction, damage, winter and upgrade variants; changing state must not move the entrance or resize the building. Consumable goods, patients, tools in use and occupants remain live objects rather than decoration baked into a building image.
+
+Static buildings need the village's fixed view; they do not need 32 facings. Start people with 8 facings and enough frames for readable action; compare 16 facings if turning is still conspicuous at normal zoom. Consider 32 only for assets whose large silhouette benefits, such as cavalry, after checking atlas memory and load time. Direction counts are a budget decision, not an acceptance criterion by themselves.
+
+### One geometry and interaction contract
+
+Export interaction metadata alongside every baked scene: world footprint, floor heights, doorway and aisle paths, workstation feet positions, seated positions, tool rack, input/output surfaces, storage slots, furniture collision and foreground masks. Character animation exports include planted-foot and hand/tool attachment positions for each action frame and facing. Runtime routing, occlusion, carried goods and the finished artwork use the same registration transform. Hand-painted adjustments must update that contract instead of introducing another set of guessed offsets.
+
+Work clips must show contact: grasp/release, lift/lower, carry, pick/return tool, feed furnace, operate bellows, hammer at anvil, place on rack, plant/cut crop and sit/stand. Distinguish stationary holding from walking; time a load's movement to the hands rather than interpolating a floating icon independently. A worker reaches the actual station before the productive gesture begins. Shortages stop the appropriate activity and leave corresponding input surfaces empty.
+
+### First complete workplace chain
+
+Use **warehouse → smithy → weapon rack → barracks** as the first implementation slice. A named resident retrieves the represented iron/charcoal load at its stored slot, follows the door/aisle path, places it on the smithy's intake surface, collects the correct tool, works at the furnace/anvil, places finished gear on the output rack and releases it for collection. Build the scene, animation and interaction coordinates together. Show the complete loop at the ordinary village zoom, not only in a close-up demonstration.
+
+The real production, inventory, equipment and transport systems remain authoritative. Visible handling represents actual permitted work and must not create campaign resources or advance a month. Validate supplied, starved, paused, occupied-station, full-storage, save/load and phone cases, including pixel-level visibility and continuous movement at entrances. Integrate the accepted slice before extending the same standard to other industries.
+
+References: [Legatus on Steam](https://store.steampowered.com/app/4335630/Legatus/), its official trailer, and the three files supplied by the user in this conversation. The supplied clip and screenshots are reference material; no third-party artwork is incorporated into the game.
+
+## Existing v0.61 assets
 
 Created 2026-11-25 with the built-in image generation tool, using the imagegen skill. No API CLI or external asset pack was used. Original generated output is retained in the Codex generated-images directory; the selected RGBA PNGs are bundled in this repository:
 
