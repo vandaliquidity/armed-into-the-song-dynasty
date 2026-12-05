@@ -1,6 +1,6 @@
 'use strict';
 // One baked geometry contract owns the smithy's objects, walking and contact points.
-const SMITHY={v:'1.08',meta:null,im:null,ready:false,failed:false,promise:null};
+const SMITHY={v:'1.09',meta:null,im:null,ready:false,failed:false,promise:null};
 function smithyLoad(){if(SMITHY.promise)return SMITHY.promise;SMITHY.promise=Promise.all([
  fetch('assets/song/smithy/smithy.json?v='+SMITHY.v).then(r=>{if(!r.ok)throw Error('Smithy contract');return r.json();}),
  new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.onload=()=>resolve(im);im.onerror=reject;im.src='assets/song/smithy/smithy.webp?v='+SMITHY.v;})

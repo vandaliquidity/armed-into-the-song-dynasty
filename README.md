@@ -2,6 +2,12 @@
 
 A browser strategy game.
 
+### v1.09 — The Iron Workshop
+
+The modular smithy receives its first visual polish pass: textured timber and plaster, braced joinery, dressed foundation stones, worn paving and forge scale, red-brick furnace masonry with a soot-darkened mouth, polished anvil steel, hanging tongs and punches, pleated leather bellows and smiths wearing leather aprons. Worker frames now bake at the same resolution as the building components. All artwork is generated from the existing offline scene and packed into the same layered sprite atlas.
+
+The floor plan, collision fixtures, work stations, hands, hammer contact, resident identities and real production remain unchanged. Furnace flames and current resource models continue to use the existing runtime renderer.
+
 ### v1.08 — At the Anvil
 
 Shared raw-material drawing now uses the current warehouse models for workshop buffers, carried loads, harvests and construction materials, including coal and stone. Equipment racks retain their dedicated models. The smith's visible metal is centred under the hammer's exported strike point; tongs, hammer head and impact sparks draw with the smith so the worker cannot obscure the contact.
